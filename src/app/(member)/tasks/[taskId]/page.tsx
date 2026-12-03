@@ -3,9 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { type FC, cache } from "react";
+import { z } from "zod";
 import { ProofPanel } from "~/components/proof/panel";
 import { Badge } from "~/components/ui/badge";
 import { Card, CardContent } from "~/components/ui/card";
+import { userCanBrowseTasks } from "~/domain/rules";
 import { proofService, taskService } from "~/infra";
 import {
   describeCooldown,
@@ -13,9 +15,18 @@ import {
   describeUnavailability,
   taskAvailability,
 } from "~/lib/taskLabels";
-import { formatDateTime } from "~/lib/utils";
-import { userCanBrowseTasks } from "~/domain/rules";
 import { requireUser } from "~/lib/user";
+import { formatDateTime } from "~/lib/utils";
+
+async function readTaskId(params: PageProps<"/tasks/[taskId]">["params"]) {
+  const { taskId } = await params;
+
+  if (!z.uuid().safeParse(taskId).success) {
+    notFound();
+  }
+
+  return taskId;
+}
 
 const loadTask = cache(async (taskId: string) =>
   taskService.getTask(await requireUser(userCanBrowseTasks), taskId),
@@ -24,13 +35,13 @@ const loadTask = cache(async (taskId: string) =>
 export async function generateMetadata({
   params,
 }: PageProps<"/tasks/[taskId]">): Promise<Metadata> {
-  const item = await loadTask((await params).taskId);
+  const item = await loadTask(await readTaskId(params));
 
   return { title: item?.task.title ?? "Task" };
 }
 
 const TaskPage: FC<PageProps<"/tasks/[taskId]">> = async ({ params }) => {
-  const { taskId } = await params;
+  const taskId = await readTaskId(params);
   const user = await requireUser(userCanBrowseTasks);
   const [item, reviewers] = await Promise.all([loadTask(taskId), proofService.listReviewers(user)]);
   if (!item) {
