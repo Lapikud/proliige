@@ -14,6 +14,12 @@ routes=(
   /sitemap.xml
   /manifest.webmanifest
 )
+not_found_routes=(
+  /api/photos/x/y
+  /tasks/sdnlknf
+  /users/nope
+  /admin/tasks/zzz
+)
 
 main() {
   cd "$(dirname "$0")/../.."
@@ -58,6 +64,15 @@ check_routes() {
     echo "$status $route"
 
     if ((status < 200 || status >= 400)); then
+      failed=1
+    fi
+  done
+
+  for route in "${not_found_routes[@]}"; do
+    status=$(curl -sS -o /dev/null -w '%{http_code}' "$base$route" || echo 000)
+    echo "$status $route"
+
+    if [[ "$status" != 404 ]]; then
       failed=1
     fi
   done
