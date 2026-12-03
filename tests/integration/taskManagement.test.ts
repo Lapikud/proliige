@@ -7,6 +7,7 @@ import { createCategoryRepository } from "~/infra/db/category/repo";
 import { pointsLedger } from "~/infra/db/points/model";
 import { createLeaderboardRepository } from "~/infra/db/points/repo";
 import { proofs } from "~/infra/db/proof/model";
+import { createProofRepository } from "~/infra/db/proof/repo";
 import { createTaskRepository } from "~/infra/db/task/repo";
 import { tasks as taskTable } from "~/infra/db/task/model";
 import { createUserRepository } from "~/infra/db/user/repo";
@@ -194,6 +195,71 @@ describe("task removal", () => {
     await expect(taskService.archiveTask(admin, first.id, false)).rejects.toMatchObject({
       code: "CONFLICT",
     });
+  });
+});
+
+describe("task completion policy", () => {
+  it("allows switching to a single winner after two users have completed the task", async () => {
+    const { admin, alice, bob, source, first } = await setup();
+    const previousProofs = await db
+      .insert(proofs)
+      .values(
+        [alice, bob].map((user) => ({
+          taskId: first.id,
+          userId: user.id,
+          policy: first.policy,
+          status: "approved" as const,
+          reviewedAt: removalTime,
+          reviewedBy: admin.id,
+        })),
+      )
+      .returning();
+
+    await taskService.updateTask(admin, first.id, {
+      ...taskInput(source.id, first.title),
+      policy: "single_winner",
+    });
+
+    expect(await tasks.findById(first.id)).toMatchObject({ policy: "single_winner" });
+    const savedProofs = await db.select().from(proofs).where(eq(proofs.taskId, first.id));
+    expect(savedProofs).toHaveLength(2);
+    expect(savedProofs).toEqual(expect.arrayContaining(previousProofs));
+  });
+
+  it("keeps the original policy on pending proofs and uses the new policy on submission", async () => {
+    const { admin, alice, bob, source, first } = await setup();
+    const proofRepository = createProofRepository(db);
+    const submission = {
+      taskId: first.id,
+      photos: [],
+      now: removalTime,
+    };
+    const before = await proofRepository.createPendingProof({
+      ...submission,
+      userId: alice.id,
+    });
+
+    await taskService.updateTask(admin, first.id, {
+      ...taskInput(source.id, first.title),
+      policy: "repeatable",
+    });
+
+    const after = await proofRepository.createPendingProof({
+      ...submission,
+      userId: bob.id,
+    });
+    expect(await db.select().from(proofs).where(eq(proofs.id, before.id))).toMatchObject([
+      {
+        policy: "one_per_user",
+        status: "pending",
+      },
+    ]);
+    expect(await db.select().from(proofs).where(eq(proofs.id, after.id))).toMatchObject([
+      {
+        policy: "repeatable",
+        status: "pending",
+      },
+    ]);
   });
 });
 
