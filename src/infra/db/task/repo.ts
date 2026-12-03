@@ -5,7 +5,7 @@ import { proofs } from "../proof/model";
 import { pointsLedger } from "../points/model";
 import { categories } from "../category/model";
 import type { Database } from "../client";
-import { isForeignKeyViolation, isUniqueViolation } from "../errors";
+import { isForeignKeyViolation } from "../errors";
 import { tasks } from "./model";
 import { toTask } from "./map";
 import { createTaskRead } from "./read";
@@ -60,20 +60,6 @@ export function createTaskRepository(db: Database): TaskRepository {
                 ),
               ),
             );
-        }
-
-        if (existing.policy !== input.policy) {
-          try {
-            await tx.update(proofs).set({ policy: input.policy }).where(eq(proofs.taskId, id));
-          } catch (error) {
-            if (isUniqueViolation(error)) {
-              throw conflict(
-                "Existing proofs on this task conflict with the new completion policy. " +
-                  "Resolve those proofs before changing it.",
-              );
-            }
-            throw error;
-          }
         }
 
         return toTask(row);
