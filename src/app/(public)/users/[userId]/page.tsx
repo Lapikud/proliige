@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import type { FC, ReactNode } from "react";
+import { cache, type FC, type ReactNode } from "react";
 import { z } from "zod";
 import { SignOutButton } from "~/components/auth/signOutButton";
 import { EarnedBadges } from "~/components/badges/earnedBadges";
@@ -23,7 +23,7 @@ import { formatDate } from "~/lib/utils";
 
 const CHART_SIZE = 8;
 
-async function findProfile(userId: string) {
+const findProfile = cache(async (userId: string) => {
   const viewer = await getUser();
   if (!z.uuid().safeParse(userId).success) {
     const profile =
@@ -40,7 +40,7 @@ async function findProfile(userId: string) {
   }
 
   return userService.findProfile(viewer, userId, { includeExcluded: true });
-}
+});
 
 export async function generateMetadata({
   params,
