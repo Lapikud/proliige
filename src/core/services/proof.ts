@@ -181,6 +181,8 @@ export function createProofService({
       proofs.countReviewRequests(user.id),
     ),
 
+    countPendingProofs: guard(userCanReviewProofs, () => proofs.countPending()),
+
     listReviewedProofs: guard(
       userCanReviewProofs,
       (_user, limit?: number, filters?: ProofFilters) => proofs.listReviewed(limit ?? 100, filters),

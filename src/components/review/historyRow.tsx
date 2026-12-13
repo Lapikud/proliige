@@ -145,7 +145,7 @@ export const HistoryRow: FC<Props> = ({ entry }) => {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="relative z-10 mt-auto cursor-pointer text-destructive hover:bg-destructive-soft"
+                    className="relative z-10 mt-auto cursor-pointer text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
                     aria-label={`Unapprove proof by ${userDisplayName}: ${taskTitle}`}
                   >
                     Unapprove…

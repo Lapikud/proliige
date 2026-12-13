@@ -26,7 +26,7 @@ export const OwnTaskForm: FC<Props> = ({ categories, reviewers }) => {
     defaultValues: {
       title: "",
       description: "",
-      categoryId: categories[0]?.id ?? "",
+      categoryId: "",
       points: 5,
       objectKeys: [],
       reviewerIds: [],
@@ -52,6 +52,9 @@ export const OwnTaskForm: FC<Props> = ({ categories, reviewers }) => {
         <Field name="categoryId" label="Category">
           {(control) => (
             <Select {...control}>
+              <option value="" disabled>
+                Choose a category
+              </option>
               {categories.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}

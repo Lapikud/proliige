@@ -108,37 +108,39 @@ export const ReviewQueue: FC<Props> = ({ proofs, categories, className, children
         </p>
       )}
       {selected.length > 0 && (
-        <div className="sticky top-0 z-10 flex flex-col gap-2 rounded-xl border border-border bg-card p-2 pl-4 shadow-card">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-bold">{selected.length} selected</p>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={approveMany.pending}
-              onClick={() => {
-                setSelectedIds(allSelected ? [] : proofs.map((proof) => proof.proofId));
-              }}
-            >
-              {allSelected ? "Clear" : `Select all ${proofs.length}`}
-            </Button>
-            <Button
-              size="sm"
-              className="ml-auto"
-              pending={approveMany.pending}
-              onClick={() => {
-                approveMany.run({ proofIds: selected });
-              }}
-            >
-              <Check aria-hidden="true" />
-              {approveMany.pending ? "Approving…" : `Approve ${proofCount(selected.length)}`}
-            </Button>
+        <div className="sticky top-0 z-10 before:absolute before:inset-x-0 before:-top-2 before:-bottom-4 before:-z-10 before:bg-background/70 before:[mask-image:linear-gradient(to_bottom,black_75%,transparent)] before:backdrop-blur-md lg:before:-inset-x-3">
+          <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-2 pl-4 shadow-card">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-bold">{selected.length} selected</p>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={approveMany.pending}
+                onClick={() => {
+                  setSelectedIds(allSelected ? [] : proofs.map((proof) => proof.proofId));
+                }}
+              >
+                {allSelected ? "Clear" : `Select all ${proofs.length}`}
+              </Button>
+              <Button
+                size="sm"
+                className="ml-auto"
+                pending={approveMany.pending}
+                onClick={() => {
+                  approveMany.run({ proofIds: selected });
+                }}
+              >
+                <Check aria-hidden="true" />
+                {approveMany.pending ? "Approving…" : `Approve ${proofCount(selected.length)}`}
+              </Button>
+            </div>
+            {ownTasksSelected && (
+              <p className="text-xs text-muted-foreground">
+                Own tasks get the points their pixel suggested.
+              </p>
+            )}
+            {approveMany.error && <ErrorState description={approveMany.error} />}
           </div>
-          {ownTasksSelected && (
-            <p className="text-xs text-muted-foreground">
-              Own tasks get the points their pixel suggested.
-            </p>
-          )}
-          {approveMany.error && <ErrorState description={approveMany.error} />}
         </div>
       )}
       <ul className="flex list-none flex-col gap-3 p-0">

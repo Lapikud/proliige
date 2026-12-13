@@ -56,12 +56,14 @@ export const HeaderNav: FC<{ items: ReadonlyArray<NavItem> }> = ({ items }) => {
               {item.count !== undefined && item.count > 0 && (
                 <span
                   className={cn(
-                    "rounded-full px-1.5 font-mono text-[11px]",
-                    current ? "bg-foreground text-primary" : "bg-primary text-primary-foreground",
+                    "rounded-full px-1.5 font-mono text-xs",
+                    current && "bg-foreground text-primary",
+                    !current && item.quietCount && "bg-white/15 text-white",
+                    !current && !item.quietCount && "bg-primary text-primary-foreground",
                   )}
                 >
                   {item.count}
-                  <span className="sr-only"> waiting</span>
+                  <span className="sr-only"> {item.countLabel}</span>
                 </span>
               )}
             </Link>
@@ -103,9 +105,14 @@ export const TabBar: FC<{ items: ReadonlyArray<NavItem> }> = ({ items }) => {
             >
               <Icon aria-hidden="true" className="size-6" />
               {item.count !== undefined && item.count > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-4 rounded-full bg-foreground px-1 text-center font-mono text-[10px] leading-4 text-primary">
+                <span
+                  className={cn(
+                    "absolute -top-1 -right-1 min-w-4 rounded-full px-1 text-center font-mono text-xs leading-4",
+                    item.quietCount ? "bg-muted text-foreground" : "bg-foreground text-primary",
+                  )}
+                >
                   {item.count}
-                  <span className="sr-only"> waiting</span>
+                  <span className="sr-only"> {item.countLabel}</span>
                 </span>
               )}
             </span>

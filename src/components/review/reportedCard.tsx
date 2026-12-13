@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { dismissReportsAction, setProofHiddenAction } from "~/actions/review";
 import { useAction } from "~/lib/form";
 import { undoToast } from "~/lib/undoToast";
-import { formatDateTime } from "~/lib/utils";
+import { formatDateTime, formatRelative } from "~/lib/utils";
 import { PhotoGallery } from "../proof/photoGallery";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -84,8 +84,12 @@ export const ReportedCard: FC<Props> = ({ proof }) => {
           {proof.reports.map((report) => (
             <li key={report.reporterId} className="text-sm">
               <span className="font-bold">{report.reporterName}</span>{" "}
-              <time dateTime={report.createdAt} className="text-xs text-muted-foreground">
-                {formatDateTime(report.createdAt)}
+              <time
+                dateTime={report.createdAt}
+                title={formatDateTime(report.createdAt)}
+                className="text-xs text-muted-foreground"
+              >
+                {formatRelative(report.createdAt)}
               </time>
               <p className="break-words whitespace-pre-wrap">{report.reason}</p>
             </li>

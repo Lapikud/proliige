@@ -23,6 +23,7 @@ export function createProofRead(
   | "findWithContext"
   | "listPending"
   | "countReviewRequests"
+  | "countPending"
   | "listReviewed"
   | "listForUser"
   | "listPhotos"
@@ -100,6 +101,15 @@ export function createProofRead(
         .from(proofReviewRequests)
         .innerJoin(proofs, eq(proofs.id, proofReviewRequests.proofId))
         .where(and(eq(proofReviewRequests.reviewerId, reviewerId), eq(proofs.status, "pending")));
+
+      return row?.value ?? 0;
+    },
+
+    async countPending() {
+      const [row] = await db
+        .select({ value: count() })
+        .from(proofs)
+        .where(eq(proofs.status, "pending"));
 
       return row?.value ?? 0;
     },

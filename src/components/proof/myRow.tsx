@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { FC } from "react";
 import type { ProofWithContext } from "~/core/ports/proof";
-import { formatDateTime } from "~/lib/utils";
+import { formatDateTime, formatRelative } from "~/lib/utils";
 import { PhotoGallery } from "./photoGallery";
 import { Badge } from "../ui/badge";
 
@@ -43,8 +43,11 @@ export const MyProofRow: FC<Props> = ({
           )}
           <p className="text-sm text-muted-foreground">
             {categoryName} · submitted{" "}
-            <time dateTime={proof.submittedAt.toISOString()}>
-              {formatDateTime(proof.submittedAt)}
+            <time
+              dateTime={proof.submittedAt.toISOString()}
+              title={formatDateTime(proof.submittedAt)}
+            >
+              {formatRelative(proof.submittedAt)}
             </time>{" "}
             · {review}
           </p>

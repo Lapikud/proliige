@@ -41,6 +41,9 @@ export const TaskFields: FC<Props> = ({ categories, suggesting = false }) => {
         <Field name="task.categoryId" label="Category">
           {(control) => (
             <Select {...control}>
+              <option value="" disabled>
+                Choose a category
+              </option>
               {categories.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}

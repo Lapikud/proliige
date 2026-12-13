@@ -6,7 +6,7 @@ import { approveProofAction } from "~/actions/review";
 import type { ProofStatus } from "~/domain/proof";
 import type { Category } from "~/domain/task";
 import { useAction } from "~/lib/form";
-import { formatDateTime } from "~/lib/utils";
+import { formatDateTime, formatRelative } from "~/lib/utils";
 import { ProofStatusBadge } from "../proof/statusBadge";
 import { PhotoGallery } from "../proof/photoGallery";
 import { Badge } from "../ui/badge";
@@ -14,6 +14,7 @@ import { Button } from "../ui/button";
 import { Card, CardContent } from "../ui/card";
 import { ErrorState } from "../ui/feedback";
 import { Checkbox, Input, Label, Select, Textarea } from "../ui/formControls";
+import { ClampedText } from "../feed/clampedText";
 import { UserText } from "../ui/markdown";
 import type { PendingProofView } from "./model";
 import { RejectForm } from "./rejectForm";
@@ -61,6 +62,7 @@ export const ReviewCard: FC<Props> = ({
   };
   const { points } = edit;
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [answerOpen, setAnswerOpen] = useState(false);
   const approve = useAction(approveProofAction, {
     onSuccess: () => {
       onReviewed?.();
@@ -127,7 +129,9 @@ export const ReviewCard: FC<Props> = ({
               <span className="font-bold text-foreground">{proof.userDisplayName}</span> ·{" "}
               {proof.ownTask && "Own task, suggests "}
               <span className="font-mono">{proof.points} pts</span> · {proof.categoryName} ·{" "}
-              <time dateTime={proof.submittedAt}>{formatDateTime(proof.submittedAt)}</time>
+              <time dateTime={proof.submittedAt} title={formatDateTime(proof.submittedAt)}>
+                {formatRelative(proof.submittedAt)}
+              </time>
             </p>
           </div>
           {proof.requestedFromMe && (
@@ -144,11 +148,19 @@ export const ReviewCard: FC<Props> = ({
         )}
 
         {proof.textAnswer && (
-          <UserText
-            text={proof.textAnswer}
-            markdown={proof.textMarkdown}
-            className="rounded-xl border border-border bg-muted px-4 py-3 text-sm leading-relaxed"
-          />
+          <div className="rounded-xl border border-border bg-muted px-4 py-3 text-sm leading-relaxed">
+            {answerOpen ? (
+              <UserText text={proof.textAnswer} markdown={proof.textMarkdown} />
+            ) : (
+              <ClampedText
+                text={proof.textAnswer}
+                markdown={proof.textMarkdown}
+                onMore={() => {
+                  setAnswerOpen(true);
+                }}
+              />
+            )}
+          </div>
         )}
 
         <PhotoGallery

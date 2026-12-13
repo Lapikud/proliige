@@ -7,7 +7,7 @@ import { Card, CardContent } from "~/components/ui/card";
 import { EmptyState } from "~/components/ui/feedback";
 import { Page } from "~/components/ui/page";
 import { notificationService } from "~/infra";
-import { cn, formatDateTime } from "~/lib/utils";
+import { cn, formatDateTime, formatRelative } from "~/lib/utils";
 import { userCanReadNotifications, userCanReviewProofs, userCanSubmitProof } from "~/domain/rules";
 import type { Notification } from "~/domain/notification";
 import type { User } from "~/domain/user";
@@ -47,9 +47,10 @@ const NotificationsPage: FC = async () => {
                   </div>
                   <time
                     dateTime={item.createdAt.toISOString()}
+                    title={formatDateTime(item.createdAt)}
                     className="text-xs text-muted-foreground"
                   >
-                    {formatDateTime(item.createdAt)}
+                    {formatRelative(item.createdAt)}
                   </time>
                 </CardContent>
               </Card>

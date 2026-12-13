@@ -14,7 +14,12 @@ import { Form, FormActions, FormError } from "../ui/form";
 export const SuggestTaskForm: FC<{ categories: ReadonlyArray<Category> }> = ({ categories }) => {
   const router = useRouter();
   const { form, submit, pending } = useActionForm(createTaskSchema, suggestTaskAction, {
-    defaultValues: { task: taskValues([...categories]) },
+    defaultValues: {
+      task: {
+        ...taskValues([...categories]),
+        categoryId: "",
+      },
+    },
     onSuccess: () => {
       toast.success("Thanks! An admin will look at your suggestion.");
       router.push("/");
@@ -30,7 +35,7 @@ export const SuggestTaskForm: FC<{ categories: ReadonlyArray<Category> }> = ({ c
       <TaskFields categories={[...categories]} suggesting />
       <FormError />
       <FormActions className="justify-end border-t border-border pt-4">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" size="lg" className="w-full sm:w-auto" pending={pending}>
           {pending ? "Sending…" : "Send suggestion"}
         </Button>
       </FormActions>

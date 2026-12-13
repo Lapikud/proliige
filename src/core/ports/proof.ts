@@ -51,6 +51,7 @@ export interface ProofRepository {
   findWithContext(id: string): Promise<ProofWithContext | null>;
   listPending(filters?: ProofFilters): Promise<Array<ProofWithContext>>;
   countReviewRequests(reviewerId: string): Promise<number>;
+  countPending(): Promise<number>;
 
   listReviewed(limit?: number, filters?: ProofFilters): Promise<Array<ProofWithContext>>;
   listForUser(userId: string): Promise<Array<ProofWithContext>>;

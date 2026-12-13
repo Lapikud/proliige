@@ -13,10 +13,13 @@ import { Button } from "./ui/button";
 
 export const Navbar: FC = async () => {
   const user = await getUser();
-  const reviewRequests = userCanReviewProofs(user)
-    ? await proofService.countMyReviewRequests(user)
-    : 0;
-  const items = navItemsFor(user, reviewRequests);
+  const [reviewRequests, pendingProofs] = userCanReviewProofs(user)
+    ? await Promise.all([
+        proofService.countMyReviewRequests(user),
+        proofService.countPendingProofs(user),
+      ])
+    : [0, 0];
+  const items = navItemsFor(user, reviewRequests, pendingProofs);
 
   return (
     <>

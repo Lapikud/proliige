@@ -79,6 +79,7 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
   const standing = ranking[rank - 1];
   const isOwnProfile = viewer?.id === profile.id;
   const onPath = isOwnProfile && userCanSubmitProof(viewer);
+  const showsPoints = !profile.excluded && !(isOwnProfile && !userCanSubmitProof(viewer));
   const waiting = onPath
     ? (await proofService.listMyProofs(viewer)).filter((entry) => entry.proof.status === "pending")
     : [];
@@ -131,7 +132,7 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
               </CardContent>
             </Card>
           )}
-          {!profile.excluded && (
+          {showsPoints && (
             <dl className="grid grid-cols-3 gap-3">
               <Stat label="Rank" highlight>
                 {rank > 0 ? `#${String(rank)}` : "-"}
@@ -142,7 +143,7 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
             </dl>
           )}
 
-          {!profile.excluded && (
+          {showsPoints && (
             <Card>
               <CardContent className="flex flex-col gap-3">
                 <div className="flex items-baseline justify-between gap-2">
@@ -194,7 +195,7 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
             </Card>
           )}
 
-          {!profile.excluded && (
+          {showsPoints && (
             <Card>
               <CardContent className="flex flex-col gap-4">
                 <CardTitle>Points compared to others</CardTitle>
@@ -232,10 +233,10 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
                   rel="noreferrer"
                   className="inline-flex items-center gap-2 text-sm font-bold text-foreground underline underline-offset-4"
                 >
-                  Manage your account (FreeIPA)
+                  Manage your Lapikud account
                   <ExternalLink aria-hidden="true" className="size-4" />
                 </Link>
-                <SignOutButton variant="danger" />
+                <SignOutButton variant="outline" />
               </CardContent>
             </Card>
           )}
