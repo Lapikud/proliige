@@ -50,6 +50,7 @@ export interface ProofRepository {
   findForFeed(id: string): Promise<{ proof: Proof; taskShowOnFeed: boolean } | null>;
   findWithContext(id: string): Promise<ProofWithContext | null>;
   listPending(filters?: ProofFilters): Promise<Array<ProofWithContext>>;
+  countReviewRequests(reviewerId: string): Promise<number>;
 
   listReviewed(limit?: number, filters?: ProofFilters): Promise<Array<ProofWithContext>>;
   listForUser(userId: string): Promise<Array<ProofWithContext>>;

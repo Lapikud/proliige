@@ -218,6 +218,22 @@ describe("requesting reviewers", () => {
     ]);
   });
 
+  it("counts only the pending proofs a reviewer was asked to review", async () => {
+    const { task, alice, admin, carol } = await seedWithSecondAdmin();
+    const proof = await proofService.submitProof(alice, {
+      taskId: task.id,
+      objectKeys: [],
+      reviewerIds: [carol.id],
+    });
+
+    expect(await proofService.countMyReviewRequests(carol)).toBe(1);
+    expect(await proofService.countMyReviewRequests(admin)).toBe(0);
+
+    await proofService.approveProof(admin, proof.id);
+
+    expect(await proofService.countMyReviewRequests(carol)).toBe(0);
+  });
+
   it("still lets any admin approve a proof with a requested reviewer", async () => {
     const { task, alice, admin, carol } = await seedWithSecondAdmin();
     const proof = await proofService.submitProof(alice, {

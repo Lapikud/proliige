@@ -14,6 +14,14 @@ export const approveSchema = z.object({
     .optional(),
 });
 
+export const approveManySchema = z.object({
+  proofIds: z
+    .array(z.uuid())
+    .min(1, "Choose at least one proof.")
+    .max(100, "Approve at most 100 proofs at once.")
+    .refine((ids) => new Set(ids).size === ids.length, "Choose each proof only once."),
+});
+
 export const rejectSchema = z.object({
   proofId: z.string().min(1),
   reason: z.string().trim().max(300, "Keep the reason under 300 characters."),

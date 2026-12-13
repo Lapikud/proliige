@@ -3,6 +3,7 @@
 import { proofService } from "~/infra";
 import { action } from "~/lib/action";
 import {
+  approveManySchema,
   approveSchema,
   dismissReportsSchema,
   rejectSchema,
@@ -16,6 +17,18 @@ export const approveProofAction = action(
   approveSchema,
   async (user, { proofId, edit }) => {
     await proofService.approveProof(user, proofId, edit);
+  },
+  { revalidate },
+);
+
+export const approveProofsAction = action(
+  approveManySchema,
+  async (user, { proofIds }) => {
+    for (const proofId of proofIds) {
+      await proofService.approveProof(user, proofId);
+    }
+
+    return proofIds.length;
   },
   { revalidate },
 );

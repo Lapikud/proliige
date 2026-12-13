@@ -14,9 +14,7 @@ import { Button } from "./ui/button";
 export const Navbar: FC = async () => {
   const user = await getUser();
   const reviewRequests = userCanReviewProofs(user)
-    ? (await proofService.listPendingProofs(user)).filter((entry) =>
-        entry.requestedReviewers.some((reviewer) => reviewer.id === user.id),
-      ).length
+    ? await proofService.countMyReviewRequests(user)
     : 0;
   const items = navItemsFor(user, reviewRequests);
 

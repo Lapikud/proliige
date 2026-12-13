@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { FC } from "react";
-import { ReviewCard } from "~/components/review/card";
+import { ReviewQueue } from "~/components/review/queue";
 import { ReviewFilters } from "~/components/review/filters";
 import { ReviewFilterPopover } from "~/components/review/filterPopover";
 import type { PendingProofView, ReportedProofView } from "~/components/review/model";
@@ -176,10 +176,10 @@ const ReviewPage: FC<PageProps<"/admin/review">> = async ({ searchParams }) => {
               </ul>
             </div>
           ) : (
-            <div
-              tabIndex={0}
-              role="region"
-              aria-labelledby="pending-heading"
+            <ReviewQueue
+              key={activeView}
+              proofs={shown}
+              categories={categories}
               className={scrollArea}
             >
               {shown.length === 0 && (
@@ -188,14 +188,7 @@ const ReviewPage: FC<PageProps<"/admin/review">> = async ({ searchParams }) => {
                   description={hasFilters ? filteredDescription : emptyQueueDescription}
                 />
               )}
-              <ul className="flex list-none flex-col gap-3 p-0">
-                {shown.map((item) => (
-                  <li key={item.proofId}>
-                    <ReviewCard proof={item} categories={categories} />
-                  </li>
-                ))}
-              </ul>
-            </div>
+            </ReviewQueue>
           )}
         </section>
 
