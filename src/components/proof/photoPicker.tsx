@@ -3,6 +3,7 @@
 import { Camera, LoaderCircle, X } from "lucide-react";
 import { type FC, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
+import { z } from "zod";
 import type { ProofValues } from "~/actions/proof/schema";
 import { allowedContentTypes, isAllowedContentType, photoLimits } from "~/config/photo";
 import { Button } from "../ui/button";
@@ -22,6 +23,7 @@ interface Preview {
 }
 
 const { maxFileSizeBytes, maxPhotosPerProof } = photoLimits;
+const uploadResponse = z.object({ objectKey: z.string().min(1) });
 const maxMegabytes = Math.floor(maxFileSizeBytes / (1024 * 1024));
 
 export const PhotoPicker: FC<Props> = ({ proofRef, instructions, required, onUploadingChange }) => {
@@ -168,10 +170,13 @@ async function upload(file: File, proofRef: string): Promise<Preview | { error: 
     return { error: "The upload failed. Please try again." };
   }
 
-  const { objectKey } = (await response.json()) as { objectKey: string };
+  const uploaded = uploadResponse.safeParse(await response.json());
+  if (!uploaded.success) {
+    return { error: "The upload failed. Please try again." };
+  }
 
   return {
-    objectKey,
+    objectKey: uploaded.data.objectKey,
     url: URL.createObjectURL(file),
     name: file.name,
   };
