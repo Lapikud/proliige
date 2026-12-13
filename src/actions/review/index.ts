@@ -59,7 +59,7 @@ export const rejectProofAction = action(
   async (user, { proofId, reason }) => {
     await proofService.rejectProof(user, {
       proofId,
-      reason: reason || null,
+      reason,
     });
   },
   { revalidate },

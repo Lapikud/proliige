@@ -54,10 +54,27 @@ export const MyProofRow: FC<Props> = ({
         </Badge>
       </div>
 
-      {proof.status === "rejected" && proof.rejectionReason && (
-        <p className="rounded-xl bg-destructive-soft px-3 py-2 text-sm text-destructive">
-          {proof.rejectionReason}
-        </p>
+      {proof.status === "rejected" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-destructive-soft px-3 py-2 text-sm text-foreground/85">
+          <p className="min-w-0 whitespace-pre-wrap">
+            {proof.rejectionReason ?? "The reviewer left no reason."}
+          </p>
+          {ownTask ? (
+            <Link
+              href="/tasks/new"
+              className="font-semibold text-foreground underline underline-offset-4"
+            >
+              Add it again as an own task
+            </Link>
+          ) : (
+            <Link
+              href={`/tasks/${proof.taskId}`}
+              className="font-semibold text-foreground underline underline-offset-4"
+            >
+              Submit again
+            </Link>
+          )}
+        </div>
       )}
 
       <PhotoGallery
