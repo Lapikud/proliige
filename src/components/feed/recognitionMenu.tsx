@@ -12,9 +12,8 @@ import {
   type RecognitionSaved,
 } from "../admin/recognitionForm";
 import { Button } from "../ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
-import { ErrorState } from "../ui/feedback";
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
+import { MenuItem, Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 
 interface Props {
   editing: RecognitionEditing;
@@ -24,9 +23,6 @@ interface Props {
   onSaved: (saved: RecognitionSaved) => void;
   onTakenBack: () => void;
 }
-
-const itemClassName =
-  "w-full rounded-lg px-3 py-2 text-left text-sm font-semibold hover:bg-muted disabled:opacity-50";
 
 export const RecognitionMenu: FC<Props> = ({
   editing,
@@ -82,19 +78,15 @@ export const RecognitionMenu: FC<Props> = ({
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="min-w-48">
-          <button
-            type="button"
-            className={itemClassName}
+          <MenuItem
             onClick={() => {
               open("edit");
             }}
           >
             Edit…
-          </button>
-          <button
-            type="button"
+          </MenuItem>
+          <MenuItem
             disabled={visibility.pending}
-            className={itemClassName}
             onClick={() => {
               setMenuOpen(false);
               visibility.run({
@@ -104,16 +96,15 @@ export const RecognitionMenu: FC<Props> = ({
             }}
           >
             {hidden ? "Show in feed" : "Remove from feed"}
-          </button>
-          <button
-            type="button"
-            className={`${itemClassName} text-destructive`}
+          </MenuItem>
+          <MenuItem
+            className="text-destructive"
             onClick={() => {
               open("takeBack");
             }}
           >
             Take back points…
-          </button>
+          </MenuItem>
         </PopoverContent>
       </Popover>
 
@@ -135,37 +126,19 @@ export const RecognitionMenu: FC<Props> = ({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={dialog === "takeBack"} onOpenChange={onOpenChange}>
-        <DialogContent role="alertdialog">
-          <DialogTitle className="text-lg font-bold">Take back points?</DialogTitle>
-          <DialogDescription className="mt-2 text-sm text-muted-foreground">
-            {editing.recipientName} loses the {editing.points} points and any badges from this
-            recognition, and it leaves the feed. This cannot be undone.
-          </DialogDescription>
-          {takeBack.error && (
-            <div className="mt-4">
-              <ErrorState description={takeBack.error} />
-            </div>
-          )}
-          <div className="mt-6 flex justify-end gap-2">
-            <DialogClose asChild>
-              <Button type="button" variant="outline" disabled={takeBack.pending}>
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button
-              type="button"
-              variant="danger"
-              disabled={takeBack.pending}
-              onClick={() => {
-                takeBack.run({ id: editing.id });
-              }}
-            >
-              {takeBack.pending ? "Taking back…" : "Take back points"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={dialog === "takeBack"}
+        onOpenChange={onOpenChange}
+        title="Take back points?"
+        description={`${editing.recipientName} loses the ${String(editing.points)} points and any badges from this recognition, and it leaves the feed. This cannot be undone.`}
+        confirmLabel="Take back points"
+        pendingLabel="Taking back…"
+        pending={takeBack.pending}
+        error={takeBack.error}
+        onConfirm={() => {
+          takeBack.run({ id: editing.id });
+        }}
+      />
     </>
   );
 };

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, LoaderCircle, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import type { FC } from "react";
 import { toast } from "sonner";
 import { declineSuggestionAction, publishSuggestionAction } from "~/actions/task";
@@ -37,15 +37,12 @@ export const SuggestionActions: FC<{ readonly task: TaskView }> = ({ task }) => 
         aria-label={`Publish ${task.title}`}
         title={`Publish ${task.title}`}
         disabled={pending}
+        pending={publish.pending}
         onClick={() => {
           publish.run({ taskId: task.id });
         }}
       >
-        {publish.pending ? (
-          <LoaderCircle className="size-4 animate-spin" />
-        ) : (
-          <Check className="size-4" />
-        )}
+        <Check aria-hidden />
       </Button>
       <Button
         variant="subtle"
@@ -54,15 +51,12 @@ export const SuggestionActions: FC<{ readonly task: TaskView }> = ({ task }) => 
         aria-label={`Decline ${task.title}`}
         title={`Decline ${task.title}`}
         disabled={pending}
+        pending={decline.pending}
         onClick={() => {
           decline.run({ taskId: task.id });
         }}
       >
-        {decline.pending ? (
-          <LoaderCircle className="size-4 animate-spin" />
-        ) : (
-          <X className="size-4" />
-        )}
+        <X aria-hidden />
       </Button>
     </span>
   );

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { setProofHiddenAction } from "~/actions/review";
 import { useAction } from "~/lib/form";
 import { Button } from "../ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { MenuItem, Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { ReportDialog } from "./reportDialog";
 import { UnapproveDialog } from "./unapproveDialog";
 
@@ -21,9 +21,6 @@ interface Props {
   onHiddenChange: (hidden: boolean) => void;
   onUnapproved: () => void;
 }
-
-const itemClassName =
-  "w-full rounded-lg px-3 py-2 text-left text-sm font-semibold hover:bg-muted disabled:opacity-50";
 
 export const PostMenu: FC<Props> = ({
   proofId,
@@ -83,10 +80,8 @@ export const PostMenu: FC<Props> = ({
           {canModerate ? (
             <>
               {canHide && (
-                <button
-                  type="button"
+                <MenuItem
                   disabled={visibility.pending}
-                  className={itemClassName}
                   onClick={() => {
                     close();
                     visibility.run({
@@ -96,29 +91,26 @@ export const PostMenu: FC<Props> = ({
                   }}
                 >
                   {hidden ? "Show in feed" : "Remove from feed"}
-                </button>
+                </MenuItem>
               )}
-              <button
-                type="button"
-                className={`${itemClassName} text-destructive`}
+              <MenuItem
+                className="text-destructive"
                 onClick={() => {
                   openDialog("unapprove");
                 }}
               >
                 Unapprove…
-              </button>
+              </MenuItem>
             </>
           ) : (
-            <button
-              type="button"
+            <MenuItem
               disabled={reported}
-              className={itemClassName}
               onClick={() => {
                 openDialog("report");
               }}
             >
               {reported ? "Reported" : "Report post…"}
-            </button>
+            </MenuItem>
           )}
         </PopoverContent>
       </Popover>

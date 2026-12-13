@@ -2,11 +2,12 @@
 
 import { Ellipsis } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, type FC } from "react";
+import { useState, type FC } from "react";
 import { setUserExcludedAction } from "~/actions/user";
 import { useAction } from "~/lib/form";
-import { buttonVariants } from "../ui/button";
+import { Button } from "../ui/button";
 import { ErrorState } from "../ui/feedback";
+import { MenuItem, Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 
 interface Props {
   userId: string;
@@ -15,10 +16,10 @@ interface Props {
 
 export const ExclusionControl: FC<Props> = ({ userId, excluded }) => {
   const router = useRouter();
-  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const [open, setOpen] = useState(false);
   const exclusion = useAction(setUserExcludedAction, {
     onSuccess: () => {
-      detailsRef.current?.removeAttribute("open");
+      setOpen(false);
       router.refresh();
     },
   });
@@ -33,19 +34,14 @@ export const ExclusionControl: FC<Props> = ({ userId, excluded }) => {
 
   return (
     <div className="flex flex-col items-end gap-2">
-      <details ref={detailsRef} className="relative">
-        <summary
-          aria-label="Profile actions"
-          className={`${buttonVariants({
-            variant: "ghost",
-            size: "icon",
-          })} list-none [&::-webkit-details-marker]:hidden`}
-        >
-          <Ellipsis aria-hidden="true" />
-        </summary>
-        <div className="absolute top-full right-0 z-10 mt-1 min-w-56 rounded-xl border border-border bg-card p-2 shadow-card">
-          <button
-            type="button"
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label="Profile actions" title="Profile actions">
+            <Ellipsis aria-hidden="true" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="min-w-56">
+          <MenuItem
             disabled={exclusion.pending}
             onClick={() => {
               exclusion.run({
@@ -53,12 +49,11 @@ export const ExclusionControl: FC<Props> = ({ userId, excluded }) => {
                 excluded: !excluded,
               });
             }}
-            className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold hover:bg-muted disabled:opacity-50"
           >
             {actionLabel}
-          </button>
-        </div>
-      </details>
+          </MenuItem>
+        </PopoverContent>
+      </Popover>
       {exclusion.error && <ErrorState description={exclusion.error} />}
     </div>
   );

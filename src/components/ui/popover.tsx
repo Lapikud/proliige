@@ -28,3 +28,16 @@ export function PopoverContent({
     </PopoverPrimitive.Portal>
   );
 }
+
+export function MenuItem({ className, ...props }: ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "min-h-11 w-full rounded-lg px-3 py-2 text-left text-sm font-semibold hover:bg-muted disabled:opacity-50",
+        className,
+      )}
+      {...props}
+    />
+  );
+}

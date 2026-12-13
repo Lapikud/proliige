@@ -1,11 +1,11 @@
 "use client";
 
-import { Archive, ArchiveRestore, FolderInput, LoaderCircle, type LucideIcon } from "lucide-react";
+import { Archive, ArchiveRestore, FolderInput } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { moveTasksAction, setTasksArchivedAction, undoMoveTasksAction } from "~/actions/task";
-import type { ActionResult } from "~/lib/action";
 import { useAction } from "~/lib/form";
+import { undoToast } from "~/lib/undoToast";
 import { Button } from "../../ui/button";
 import { ErrorState } from "../../ui/feedback";
 import { Select } from "../../ui/formControls";
@@ -19,38 +19,6 @@ interface Props {
 }
 
 const count = (n: number) => `${n} ${n === 1 ? "task" : "tasks"}`;
-
-export function undoToast(
-  message: string,
-  undo: () => Promise<ActionResult<unknown>>,
-  undone: string,
-) {
-  toast(message, {
-    duration: 10_000,
-    action: {
-      label: "Undo",
-      onClick: () => {
-        undo().then(
-          (result) => {
-            if (result.ok) toast.success(undone);
-            else toast.error(result.error);
-          },
-          () => {
-            toast.error("Could not undo. Please refresh and try again.");
-          },
-        );
-      },
-    },
-  });
-}
-
-function BusyIcon({ icon: Icon, busy }: { readonly icon: LucideIcon; readonly busy: boolean }) {
-  return busy ? (
-    <LoaderCircle className="size-4 animate-spin" aria-hidden />
-  ) : (
-    <Icon className="size-4" aria-hidden />
-  );
-}
 
 export function TaskBulkActions({ tasks, categories, categoryId, onDone }: Props) {
   const [destinationId, setDestinationId] = useState("");
@@ -122,6 +90,7 @@ export function TaskBulkActions({ tasks, categories, categoryId, onDone }: Props
         aria-label="Move selected tasks"
         title="Move selected tasks"
         disabled={pending || destinationId === ""}
+        pending={move.pending}
         onClick={() => {
           move.run({
             taskIds: tasks.map(({ id }) => id),
@@ -129,7 +98,7 @@ export function TaskBulkActions({ tasks, categories, categoryId, onDone }: Props
           });
         }}
       >
-        <BusyIcon icon={FolderInput} busy={move.pending} />
+        <FolderInput aria-hidden />
       </Button>
       {activeIds.length > 0 && (
         <Button
@@ -138,6 +107,7 @@ export function TaskBulkActions({ tasks, categories, categoryId, onDone }: Props
           aria-label={`Archive ${count(activeIds.length)}`}
           title={`Archive ${count(activeIds.length)}`}
           disabled={pending}
+          pending={archive.pending}
           onClick={() => {
             archive.run({
               taskIds: activeIds,
@@ -145,7 +115,7 @@ export function TaskBulkActions({ tasks, categories, categoryId, onDone }: Props
             });
           }}
         >
-          <BusyIcon icon={Archive} busy={archive.pending} />
+          <Archive aria-hidden />
           <span className="tabular-nums">{activeIds.length}</span>
         </Button>
       )}
@@ -156,6 +126,7 @@ export function TaskBulkActions({ tasks, categories, categoryId, onDone }: Props
           aria-label={`Reactivate ${count(archivedIds.length)}`}
           title={`Reactivate ${count(archivedIds.length)}`}
           disabled={pending}
+          pending={reactivate.pending}
           onClick={() => {
             reactivate.run({
               taskIds: archivedIds,
@@ -163,7 +134,7 @@ export function TaskBulkActions({ tasks, categories, categoryId, onDone }: Props
             });
           }}
         >
-          <BusyIcon icon={ArchiveRestore} busy={reactivate.pending} />
+          <ArchiveRestore aria-hidden />
           <span className="tabular-nums">{archivedIds.length}</span>
         </Button>
       )}

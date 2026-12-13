@@ -13,7 +13,7 @@ export const UserAvatar: FC<{
       aria-hidden="true"
       title={crowned ? pointsConfig.leaderTitle : undefined}
       className={cn(
-        "relative inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[10px] font-black text-brand-ink uppercase",
+        "relative inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[10px] font-bold text-brand-ink uppercase",
         crowned && "ring-2 ring-primary",
         className,
       )}

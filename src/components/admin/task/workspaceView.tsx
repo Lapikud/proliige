@@ -27,7 +27,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../ui/dialog";
-import { Popover, PopoverContent, PopoverTrigger } from "../../ui/popover";
+import { MenuItem, Popover, PopoverContent, PopoverTrigger } from "../../ui/popover";
 
 interface Props {
   readonly categories: Array<CategoryView>;
@@ -126,36 +126,33 @@ export const TaskWorkspaceView: FC<Props> = ({
               </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="min-w-56">
-              <button
-                type="button"
+              <MenuItem
                 onClick={() => {
                   setRecognitionMenuOpen(false);
                   onManageCategories();
                 }}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-bold hover:bg-muted"
+                className="flex items-center gap-2"
               >
                 <FolderTree aria-hidden /> Manage categories
-              </button>
-              <button
-                type="button"
+              </MenuItem>
+              <MenuItem
                 onClick={() => {
                   setRecognitionMenuOpen(false);
                   setRecognitionDialogOpen(true);
                 }}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-bold hover:bg-muted"
+                className="flex items-center gap-2"
               >
                 <Trophy aria-hidden /> Recognize a contribution
-              </button>
-              <button
-                type="button"
+              </MenuItem>
+              <MenuItem
                 onClick={() => {
                   setRecognitionMenuOpen(false);
                   setBadgeDialogOpen(true);
                 }}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-bold hover:bg-muted"
+                className="flex items-center gap-2"
               >
                 <Medal aria-hidden /> Manage badges
-              </button>
+              </MenuItem>
             </PopoverContent>
           </Popover>
         </div>

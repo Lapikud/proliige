@@ -3,8 +3,8 @@ import { type Inline, parseMarkdown } from "~/lib/markdown";
 import { cn } from "~/lib/utils";
 
 const headingClass = {
-  1: "text-[1.25em] font-black",
-  2: "text-[1.125em] font-black",
+  1: "text-[1.25em] font-bold",
+  2: "text-[1.125em] font-bold",
   3: "font-bold",
 } as const;
 
