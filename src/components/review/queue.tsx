@@ -17,6 +17,7 @@ import { Button } from "../ui/button";
 import { ErrorState } from "../ui/feedback";
 import { ReviewCard, type ReviewCardHandle } from "./card";
 import type { PendingProofView } from "./model";
+import { approvedToast } from "./undoApproval";
 
 interface Props {
   proofs: ReadonlyArray<PendingProofView>;
@@ -39,9 +40,11 @@ export const ReviewQueue: FC<Props> = ({ proofs, categories, className, children
   const approveMany = useAction(approveProofsAction, {
     onSuccess: ({ approvedIds, failedIds }) => {
       setSelectedIds(failedIds);
-      if (approvedIds.length > 0) toast.success(`Approved ${proofCount(approvedIds.length)}.`);
+      if (approvedIds.length > 0) {
+        approvedToast(`Approved ${proofCount(approvedIds.length)}.`, approvedIds);
+      }
       if (failedIds.length > 0) {
-        toast.error(`${proofCount(failedIds.length)} could not be approved. Refresh and retry.`);
+        toast.error(`${proofCount(failedIds.length)} could not be approved. Refresh the queue.`);
       }
     },
   });

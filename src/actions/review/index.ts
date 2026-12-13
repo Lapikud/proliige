@@ -10,6 +10,7 @@ import {
   dismissReportsSchema,
   rejectSchema,
   setProofHiddenSchema,
+  undoApprovalSchema,
   unapproveSchema,
 } from "./schema";
 
@@ -70,6 +71,18 @@ export const setProofHiddenAction = action(
   setProofHiddenSchema,
   async (user, { proofId, hidden }) => {
     await proofService.setProofHidden(user, proofId, hidden);
+  },
+  { revalidate: moderated },
+);
+
+export const undoApprovalAction = action(
+  undoApprovalSchema,
+  async (user, { proofIds }) => {
+    for (const proofId of proofIds) {
+      await proofService.undoApproval(user, proofId);
+    }
+
+    return proofIds.length;
   },
   { revalidate: moderated },
 );

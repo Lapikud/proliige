@@ -1,5 +1,6 @@
 import { photoLimits } from "~/config/photo";
 import {
+  approvalUndoWindowMs,
   findRefusal,
   describeRefusal,
   isOnFeed,
@@ -267,6 +268,20 @@ export function createProofService({
         now: clock.now(),
       }),
     ),
+
+    undoApproval: guard(userCanReviewProofs, async (_user, proofId: string) => {
+      const proof = await proofs.undoApproval({
+        proofId,
+        approvedSince: new Date(clock.now().getTime() - approvalUndoWindowMs),
+      });
+      await notifications.remove({
+        recipientUserId: proof.userId,
+        proofId,
+        type: "proof_approved",
+      });
+
+      return proof;
+    }),
 
     unapproveProof: guard(
       userCanModeratePosts,

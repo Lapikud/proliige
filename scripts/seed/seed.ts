@@ -91,6 +91,7 @@ const noNotifications: NotificationPort = {
   unreadCount: () => Promise.resolve(0),
   markRead: () => Promise.resolve(),
   markAllRead: () => Promise.resolve(),
+  remove: () => Promise.resolve(),
   since: () => Promise.resolve([]),
   subscribe: () => () => undefined,
 };

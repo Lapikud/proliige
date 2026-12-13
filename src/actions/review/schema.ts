@@ -27,6 +27,13 @@ export const rejectSchema = z.object({
   reason: z.string().trim().max(300, "Keep the reason under 300 characters."),
 });
 
+export const undoApprovalSchema = z.object({
+  proofIds: z
+    .array(z.uuid())
+    .min(1, "Choose at least one proof.")
+    .max(100, "Undo at most 100 approvals at once."),
+});
+
 export const setProofHiddenSchema = z.object({
   proofId: z.uuid(),
   hidden: z.boolean(),

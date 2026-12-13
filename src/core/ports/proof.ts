@@ -62,6 +62,8 @@ export interface ProofRepository {
     pointsAwarded: number;
   }>;
 
+  undoApproval(input: { proofId: string; approvedSince: Date }): Promise<Proof>;
+
   reject(input: {
     proofId: string;
     reviewerId: string;

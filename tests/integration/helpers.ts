@@ -62,6 +62,7 @@ export function fakeNotificationPort() {
     unreadCount: vi.fn<NotificationPort["unreadCount"]>(() => Promise.resolve(0)),
     markRead: vi.fn<NotificationPort["markRead"]>(() => Promise.resolve()),
     markAllRead: vi.fn<NotificationPort["markAllRead"]>(() => Promise.resolve()),
+    remove: vi.fn<NotificationPort["remove"]>(() => Promise.resolve()),
     since: vi.fn<NotificationPort["since"]>(() => Promise.resolve([])),
     subscribe: vi.fn<NotificationPort["subscribe"]>(() => () => undefined),
   } satisfies NotificationPort;

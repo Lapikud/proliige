@@ -6,6 +6,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import type { ProofWithContext } from "~/core/ports/proof";
 import { formatDateTime, formatRelative } from "~/lib/utils";
+import { Undo2 } from "lucide-react";
+import { canUndoApproval } from "~/domain/proof";
 import { UnapproveDialog } from "../feed/unapproveDialog";
 import { PhotoGallery } from "../proof/photoGallery";
 import { UserAvatar } from "../ui/avatar";
@@ -13,6 +15,7 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { UserText } from "../ui/markdown";
+import { undoApproval } from "./undoApproval";
 
 interface Props {
   entry: ProofWithContext;
@@ -21,6 +24,7 @@ interface Props {
 export const HistoryRow: FC<Props> = ({ entry }) => {
   const [open, setOpen] = useState(false);
   const [unapproving, setUnapproving] = useState(false);
+  const [openedAt] = useState(() => new Date());
   const {
     proof,
     taskTitle,
@@ -41,6 +45,7 @@ export const HistoryRow: FC<Props> = ({ entry }) => {
     requestedReviewers,
   } = entry;
   const photoUrls = photos.map((photo) => `/api/photos/${proof.id}/${photo.id}`);
+  const undoable = proof.reviewedAt !== null && canUndoApproval(proof.reviewedAt, openedAt);
 
   return (
     <>
@@ -109,7 +114,22 @@ export const HistoryRow: FC<Props> = ({ entry }) => {
                 +{taskPoints}
               </Badge>
             )}
-            {!pointsReversed && (
+            {!pointsReversed && undoable && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="relative z-10 mt-auto cursor-pointer"
+                aria-label={`Undo approval of ${taskTitle} by ${userDisplayName}`}
+                onClick={() => {
+                  undoApproval([proof.id]);
+                }}
+              >
+                <Undo2 aria-hidden="true" />
+                Undo
+              </Button>
+            )}
+            {!pointsReversed && !undoable && (
               <UnapproveDialog
                 proofId={proof.id}
                 taskTitle={taskTitle}

@@ -2,8 +2,7 @@
 
 import { Check, GitPullRequest, Pencil, RotateCcw, X } from "lucide-react";
 import { type FC, type Ref, useImperativeHandle, useRef, useState } from "react";
-import { toast } from "sonner";
-import { approveProofAction, unapproveProofAction } from "~/actions/review";
+import { approveProofAction } from "~/actions/review";
 import type { ProofStatus } from "~/domain/proof";
 import type { Category } from "~/domain/task";
 import { useAction } from "~/lib/form";
@@ -18,6 +17,7 @@ import { Checkbox, Input, Label, Select, Textarea } from "../ui/formControls";
 import { UserText } from "../ui/markdown";
 import type { PendingProofView } from "./model";
 import { RejectForm } from "./rejectForm";
+import { approvedToast } from "./undoApproval";
 import { ReviewerList } from "./reviewers";
 
 interface Props {
@@ -65,25 +65,7 @@ export const ReviewCard: FC<Props> = ({
     onSuccess: () => {
       onReviewed?.();
       setStage("approved");
-      toast.success(`Approved "${edit.title}" for ${proof.userDisplayName}.`, {
-        action: {
-          label: "Unapprove",
-          onClick: () => {
-            unapproveProofAction({
-              proofId: proof.proofId,
-              reason: "",
-            }).then(
-              (result) => {
-                if (result.ok) toast.success("Unapproved. The points were taken back.");
-                else toast.error(result.error);
-              },
-              () => {
-                toast.error("Could not unapprove. Please refresh and try again.");
-              },
-            );
-          },
-        },
-      });
+      approvedToast(`Approved "${edit.title}" for ${proof.userDisplayName}.`, [proof.proofId]);
     },
   });
 

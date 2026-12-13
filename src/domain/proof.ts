@@ -50,6 +50,12 @@ export function isOnFeed(
   return proof.status === "approved" && proof.hiddenAt === null && task.showOnFeed;
 }
 
+export const approvalUndoWindowMs = 15 * 60 * 1000;
+
+export function canUndoApproval(reviewedAt: Date, now: Date): boolean {
+  return now.getTime() - reviewedAt.getTime() < approvalUndoWindowMs;
+}
+
 export function isTerminal(status: ProofStatus): boolean {
   return status === "approved";
 }
