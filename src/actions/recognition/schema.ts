@@ -24,7 +24,11 @@ export const createRecognitionBadgeSchema = z.object({
 });
 
 export const publishRecognitionSchema = z.object({
-  recipientId: z.uuid("Choose a member to recognize."),
+  recipientIds: z
+    .array(z.uuid())
+    .min(1, "Choose at least one pixel to recognize.")
+    .max(100, "Recognize at most 100 pixels at once.")
+    .refine((ids) => new Set(ids).size === ids.length, "Choose each pixel only once."),
   description: z
     .string()
     .trim()
@@ -45,7 +49,7 @@ export const publishRecognitionSchema = z.object({
 
 export const updateRecognitionSchema = publishRecognitionSchema
   .omit({
-    recipientId: true,
+    recipientIds: true,
     points: true,
   })
   .extend({ id: z.uuid() });

@@ -7,7 +7,7 @@ import { publishRecognitionAction, updateRecognitionAction } from "~/actions/rec
 import type { AchievementLink, RecognitionBadge } from "~/core/ports/recognition";
 import { useAction } from "~/lib/form";
 import { Button } from "~/components/ui/button";
-import { Checkbox, Input, Label, Select, Switch, Textarea } from "~/components/ui/formControls";
+import { Checkbox, Input, Label, Switch, Textarea } from "~/components/ui/formControls";
 import { ErrorState } from "~/components/ui/feedback";
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
 import { MarkdownPreview } from "~/components/ui/markdown";
@@ -49,7 +49,8 @@ export function RecognitionForm({
   onBadgeCreated,
 }: Props) {
   const [availableBadges, setAvailableBadges] = useState([...badges]);
-  const [recipientId, setRecipientId] = useState("");
+  const [recipientIds, setRecipientIds] = useState<Array<string>>([]);
+  const [recipientSearch, setRecipientSearch] = useState("");
   const [description, setDescription] = useState(editing?.description ?? "");
   const [descriptionMarkdown, setDescriptionMarkdown] = useState(
     editing?.descriptionMarkdown ?? false,
@@ -72,7 +73,8 @@ export function RecognitionForm({
   });
   const publish = useAction(publishRecognitionAction, {
     onSuccess: () => {
-      setRecipientId("");
+      setRecipientIds([]);
+      setRecipientSearch("");
       setDescription("");
       setDescriptionMarkdown(false);
       setPoints("5");
@@ -99,7 +101,7 @@ export function RecognitionForm({
       return;
     }
     publish.run({
-      recipientId,
+      recipientIds,
       description,
       descriptionMarkdown,
       points: Number(points),
@@ -123,24 +125,52 @@ export function RecognitionForm({
           Recognizing <span className="font-bold">{editing.recipientName}</span>
         </p>
       ) : (
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="recognition-recipient">Recognize member</Label>
-          <Select
-            id="recognition-recipient"
-            required
-            value={recipientId}
-            onChange={(event) => {
-              setRecipientId(event.target.value);
-            }}
-          >
-            <option value="">Choose an eligible member</option>
-            {recipients.map((recipient) => (
-              <option value={recipient.id} key={recipient.id}>
-                {recipient.displayName}
-              </option>
-            ))}
-          </Select>
-        </div>
+        <fieldset className="flex flex-col gap-2 border-0 p-0">
+          <legend className="mb-1.5 text-sm font-bold">
+            Recognize{" "}
+            <span className="font-normal text-muted-foreground">
+              · {recipientIds.length} selected
+            </span>
+          </legend>
+          {recipients.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nobody is eligible for recognition yet.</p>
+          ) : (
+            <>
+              <Input
+                type="search"
+                aria-label="Search people"
+                placeholder="Search people"
+                value={recipientSearch}
+                onChange={(event) => {
+                  setRecipientSearch(event.target.value);
+                }}
+              />
+              <ul className="flex max-h-48 list-none flex-col overflow-y-auto rounded-xl border border-border p-1">
+                {recipients
+                  .filter(({ displayName }) =>
+                    displayName.toLowerCase().includes(recipientSearch.trim().toLowerCase()),
+                  )
+                  .map((recipient) => (
+                    <li key={recipient.id}>
+                      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 hover:bg-muted">
+                        <Checkbox
+                          checked={recipientIds.includes(recipient.id)}
+                          onChange={(event) => {
+                            setRecipientIds((current) =>
+                              event.target.checked
+                                ? [...current, recipient.id]
+                                : current.filter((id) => id !== recipient.id),
+                            );
+                          }}
+                        />
+                        <span className="text-sm">{recipient.displayName}</span>
+                      </label>
+                    </li>
+                  ))}
+              </ul>
+            </>
+          )}
+        </fieldset>
       )}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="recognition-description">Contribution</Label>
@@ -266,15 +296,20 @@ export function RecognitionForm({
         />
       </div>
       {action.error && <ErrorState description={action.error} />}
-      <Button type="submit" disabled={action.pending || (!editing && recipients.length === 0)}>
-        {editing
-          ? action.pending
-            ? "Saving…"
-            : "Save changes"
-          : action.pending
-            ? "Publishing…"
-            : "Publish recognition"}
+      <Button
+        type="submit"
+        disabled={!editing && recipientIds.length === 0}
+        pending={action.pending}
+      >
+        {publishLabel(editing !== undefined, action.pending, recipientIds.length)}
       </Button>
     </form>
   );
+}
+
+function publishLabel(editing: boolean, pending: boolean, count: number): string {
+  if (editing) return pending ? "Saving…" : "Save changes";
+  if (pending) return "Publishing…";
+
+  return count > 1 ? `Recognize ${String(count)} people` : "Publish recognition";
 }

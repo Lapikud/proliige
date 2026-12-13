@@ -12,12 +12,20 @@ import { ExclusionControl } from "~/components/profile/exclusionControl";
 import { type PointsBar, PointsChart } from "~/components/profile/pointsChart";
 import { UserPicker } from "~/components/profile/userPicker";
 import { UserAvatar } from "~/components/ui/avatar";
+import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardTitle } from "~/components/ui/card";
 import { Page } from "~/components/ui/page";
 import { pointsConfig } from "~/config/points";
 import { env } from "~/env.config";
 import type { LeaderboardRow } from "~/domain/points";
-import { feedService, leaderboardService, recognitionService, userService } from "~/infra";
+import { userCanSubmitProof } from "~/domain/rules";
+import {
+  feedService,
+  leaderboardService,
+  proofService,
+  recognitionService,
+  userService,
+} from "~/infra";
 import { getUser } from "~/lib/user";
 import { formatDate } from "~/lib/utils";
 
@@ -70,6 +78,16 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
   const rank = ranking.findIndex((row) => row.user.id === userId) + 1;
   const standing = ranking[rank - 1];
   const isOwnProfile = viewer?.id === profile.id;
+  const onPath = isOwnProfile && userCanSubmitProof(viewer);
+  const waiting = onPath
+    ? (await proofService.listMyProofs(viewer)).filter((entry) => entry.proof.status === "pending")
+    : [];
+  const waitingPoints = waiting.reduce((sum, entry) => sum + entry.taskPoints, 0);
+  const waitingReviewers = [
+    ...new Set(
+      waiting.flatMap((entry) => entry.requestedReviewers.map((reviewer) => reviewer.displayName)),
+    ),
+  ];
   const crowned = rank === 1 && (standing?.totalPoints ?? 0) > 0;
   const points = standing?.totalPoints ?? 0;
   const ipaUrl = new URL(`https://${env.FREEIPA_SERVER}`);
@@ -126,9 +144,9 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
 
           {!profile.excluded && (
             <Card>
-              <CardContent className="flex flex-col gap-2">
+              <CardContent className="flex flex-col gap-3">
                 <div className="flex items-baseline justify-between gap-2">
-                  <CardTitle>Goal</CardTitle>
+                  <CardTitle>{onPath ? "Your path to member" : "Goal"}</CardTitle>
                   <span className="font-mono text-sm tabular-nums">
                     {points} / {pointsConfig.goal}
                   </span>
@@ -139,20 +157,39 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
                   aria-valuemin={0}
                   aria-valuemax={pointsConfig.goal}
                   aria-valuenow={Math.min(points, pointsConfig.goal)}
-                  className="h-3 overflow-hidden rounded-full bg-muted"
+                  className="flex h-3 overflow-hidden rounded-full bg-muted"
                 >
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{
-                      width: `${String(Math.min(100, (points / pointsConfig.goal) * 100))}%`,
-                    }}
-                  />
+                  <div className="h-full bg-primary" style={{ width: goalShare(points) }} />
+                  {waitingPoints > 0 && (
+                    <div
+                      className="h-full bg-primary/35"
+                      style={{
+                        width: goalShare(Math.min(waitingPoints, pointsConfig.goal - points)),
+                      }}
+                    />
+                  )}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {points >= pointsConfig.goal
                     ? "Goal reached."
                     : `${String(pointsConfig.goal - points)} points to go.`}
+                  {waiting.length > 0 &&
+                    ` ${String(waiting.length)} ${waiting.length === 1 ? "proof is" : "proofs are"} waiting for review, worth ${String(waitingPoints)} points${
+                      waitingReviewers.length > 0 ? `, with ${waitingReviewers.join(", ")}.` : "."
+                    }`}
                 </p>
+                {onPath && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild size="sm">
+                      <Link href="/tasks">Find a task</Link>
+                    </Button>
+                    {waiting.length > 0 && (
+                      <Button asChild size="sm" variant="ghost">
+                        <Link href="/proofs">See my proofs</Link>
+                      </Button>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
           )}
@@ -207,6 +244,10 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
     </Page>
   );
 };
+
+function goalShare(value: number): string {
+  return `${String(Math.max(0, Math.min(100, (value / pointsConfig.goal) * 100)))}%`;
+}
 
 const Stat: FC<{
   label: string;

@@ -319,7 +319,7 @@ async function recognize(
 ): Promise<PostRef> {
   at(daysAgo);
   await recognitionService.publish(reviewer, {
-    recipientId: recipient.id,
+    recipientIds: [recipient.id],
     description: input.description,
     descriptionMarkdown: input.markdown ?? false,
     points: input.points,

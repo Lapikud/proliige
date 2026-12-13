@@ -81,7 +81,7 @@ export function createRecognitionRepository(
     },
 
     async publish({
-      recipientId,
+      recipientIds,
       reviewerId,
       description,
       descriptionMarkdown = false,
@@ -91,38 +91,40 @@ export function createRecognitionRepository(
       now,
     }) {
       await db.transaction(async (tx) => {
-        const [recipient] = await tx
-          .select({ id: users.id })
-          .from(users)
-          .where(and(eq(users.id, recipientId), eligible))
-          .for("share")
-          .limit(1);
-        if (!recipient) throw conflict("That member is not eligible to receive recognition.");
-
         const selectedBadges = await badgeLabels(tx, badgeIds);
 
-        const [recognition] = await tx
-          .insert(recognitions)
-          .values({
-            recipientId,
-            reviewerId,
-            description,
-            descriptionMarkdown,
-            points,
-            badges: selectedBadges,
-            links: [...links],
-            createdAt: now,
-          })
-          .returning({ id: recognitions.id });
-        if (!recognition) throw new Error("Recognition insert returned no row.");
+        for (const recipientId of recipientIds) {
+          const [recipient] = await tx
+            .select({ id: users.id })
+            .from(users)
+            .where(and(eq(users.id, recipientId), eligible))
+            .for("share")
+            .limit(1);
+          if (!recipient) throw conflict("That member is not eligible to receive recognition.");
 
-        await tx.insert(pointsLedger).values({
-          userId: recipientId,
-          recognitionId: recognition.id,
-          points,
-          awardedAt: now,
-          createdAt: now,
-        });
+          const [recognition] = await tx
+            .insert(recognitions)
+            .values({
+              recipientId,
+              reviewerId,
+              description,
+              descriptionMarkdown,
+              points,
+              badges: selectedBadges,
+              links: [...links],
+              createdAt: now,
+            })
+            .returning({ id: recognitions.id });
+          if (!recognition) throw new Error("Recognition insert returned no row.");
+
+          await tx.insert(pointsLedger).values({
+            userId: recipientId,
+            recognitionId: recognition.id,
+            points,
+            awardedAt: now,
+            createdAt: now,
+          });
+        }
       });
     },
 
