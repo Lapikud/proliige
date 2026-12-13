@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { FC } from "react";
 import { useState } from "react";
+import { toast } from "sonner";
 import type { ProofWithContext } from "~/core/ports/proof";
 import { formatDateTime, formatRelative } from "~/lib/utils";
 import { UnapproveDialog } from "../feed/unapproveDialog";
@@ -84,7 +85,7 @@ export const HistoryRow: FC<Props> = ({ entry }) => {
             )}
           </p>
           <p className="text-xs text-muted-foreground">
-            {categoryName} · reviewed by {reviewedByName ?? "an admin"}
+            {categoryName} · reviewed by {reviewedByName ?? "a reviewer"}
             {proof.reviewedAt && (
               <>
                 {" · "}
@@ -108,27 +109,30 @@ export const HistoryRow: FC<Props> = ({ entry }) => {
                 +{taskPoints}
               </Badge>
             )}
-            <UnapproveDialog
-              proofId={proof.id}
-              taskTitle={taskTitle}
-              points={pointsReversed ? 0 : taskPoints}
-              open={unapproving}
-              onOpenChange={setUnapproving}
-              onDone={() => {
-                setUnapproving(false);
-              }}
-              trigger={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="relative z-10 mt-auto cursor-pointer text-destructive hover:bg-destructive-soft"
-                  aria-label={`Unapprove proof by ${userDisplayName}: ${taskTitle}`}
-                >
-                  Unapprove…
-                </Button>
-              }
-            />
+            {!pointsReversed && (
+              <UnapproveDialog
+                proofId={proof.id}
+                taskTitle={taskTitle}
+                points={taskPoints}
+                open={unapproving}
+                onOpenChange={setUnapproving}
+                onDone={() => {
+                  setUnapproving(false);
+                  toast.success(`Unapproved "${taskTitle}". The points were taken back.`);
+                }}
+                trigger={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="relative z-10 mt-auto cursor-pointer text-destructive hover:bg-destructive-soft"
+                    aria-label={`Unapprove proof by ${userDisplayName}: ${taskTitle}`}
+                  >
+                    Unapprove…
+                  </Button>
+                }
+              />
+            )}
           </div>
         )}
       </div>
@@ -138,7 +142,7 @@ export const HistoryRow: FC<Props> = ({ entry }) => {
           <header className="flex items-start gap-3">
             <UserAvatar name={userDisplayName} className="size-11 shrink-0" />
             <div className="min-w-0 flex-1">
-              <DialogTitle className="text-lg font-black">Proof audit details</DialogTitle>
+              <DialogTitle className="text-lg font-bold">Proof audit details</DialogTitle>
               <DialogDescription className="mt-1">
                 Submitted by {userDisplayName} for {taskTitle}.
               </DialogDescription>
@@ -155,8 +159,8 @@ export const HistoryRow: FC<Props> = ({ entry }) => {
             </Button>
           </header>
 
-          <section className="mt-5 grid gap-4 text-sm sm:grid-cols-2" aria-label="Proof history">
-            <AuditField label="Member">{userDisplayName}</AuditField>
+          <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2" aria-label="Proof history">
+            <AuditField label="Submitted by">{userDisplayName}</AuditField>
             <AuditField label="Task">
               {taskTitle}
               {taskRemoved ? " (removed)" : ""}
@@ -173,7 +177,7 @@ export const HistoryRow: FC<Props> = ({ entry }) => {
               </time>
             </AuditField>
             <AuditField label={proof.status === "approved" ? "Approved by" : "Reviewed by"}>
-              {reviewedByName ?? "An admin"}
+              {reviewedByName ?? "A reviewer"}
               {proof.reviewedAt && (
                 <span className="block text-xs text-muted-foreground">
                   <time dateTime={proof.reviewedAt.toISOString()}>
@@ -211,13 +215,13 @@ export const HistoryRow: FC<Props> = ({ entry }) => {
                 <time dateTime={taskRemovedAt.toISOString()}>{formatDateTime(taskRemovedAt)}</time>
               </AuditField>
             )}
-            {ownTask && <AuditField label="Task type">Member-created task</AuditField>}
+            {ownTask && <AuditField label="Task type">Own task</AuditField>}
             {taskDescription && <AuditField label="Task description">{taskDescription}</AuditField>}
-          </section>
+          </dl>
 
           {proof.textAnswer && (
             <section className="mt-5">
-              <h3 className="mb-2 text-sm font-bold">Member’s written proof</h3>
+              <h3 className="mb-2 text-sm font-bold">Written answer</h3>
               <UserText
                 text={proof.textAnswer}
                 markdown={proof.textMarkdown}
@@ -228,7 +232,7 @@ export const HistoryRow: FC<Props> = ({ entry }) => {
 
           {proof.rejectionReason && (
             <section className="mt-5">
-              <h3 className="mb-2 text-sm font-bold">Review note / rejection reason</h3>
+              <h3 className="mb-2 text-sm font-bold">Review note</h3>
               <p className="rounded-xl bg-destructive-soft px-3 py-3 text-sm text-destructive">
                 {proof.rejectionReason}
               </p>
@@ -277,7 +281,7 @@ export const HistoryRow: FC<Props> = ({ entry }) => {
 
 const AuditField: FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="min-w-0">
-    <h3 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">{label}</h3>
-    <div className="mt-1 break-words">{children}</div>
+    <dt className="text-xs font-bold tracking-wide text-muted-foreground uppercase">{label}</dt>
+    <dd className="mt-1 break-words">{children}</dd>
   </div>
 );

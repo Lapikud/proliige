@@ -1,8 +1,9 @@
 "use client";
 
-import { Check, GitPullRequest, Pencil, X } from "lucide-react";
-import { type FC, useState } from "react";
-import { approveProofAction } from "~/actions/review";
+import { Check, GitPullRequest, Pencil, RotateCcw, X } from "lucide-react";
+import { type FC, useRef, useState } from "react";
+import { toast } from "sonner";
+import { approveProofAction, unapproveProofAction } from "~/actions/review";
 import type { ProofStatus } from "~/domain/proof";
 import type { Category } from "~/domain/task";
 import { useAction } from "~/lib/form";
@@ -35,10 +36,43 @@ export const ReviewCard: FC<Props> = ({ proof, categories }) => {
     categoryId: proof.categoryId,
     points: proof.points,
   });
+  const original = {
+    title: proof.taskTitle,
+    description: proof.taskDescription,
+    categoryId: proof.categoryId,
+    points: proof.points,
+  };
   const { points } = edit;
+  const cardRef = useRef<HTMLDivElement>(null);
+  const focusNextCard = () => {
+    const item = cardRef.current?.closest("li");
+    const neighbour = item?.nextElementSibling ?? item?.previousElementSibling;
+    const target = neighbour?.querySelector<HTMLElement>("h3[tabindex]");
+    target?.focus();
+  };
   const approve = useAction(approveProofAction, {
     onSuccess: () => {
+      focusNextCard();
       setStage("approved");
+      toast.success(`Approved "${edit.title}" for ${proof.userDisplayName}.`, {
+        action: {
+          label: "Unapprove",
+          onClick: () => {
+            unapproveProofAction({
+              proofId: proof.proofId,
+              reason: "",
+            }).then(
+              (result) => {
+                if (result.ok) toast.success("Unapproved. The points were taken back.");
+                else toast.error(result.error);
+              },
+              () => {
+                toast.error("Could not unapprove. Please refresh and try again.");
+              },
+            );
+          },
+        },
+      });
     },
   });
 
@@ -56,21 +90,23 @@ export const ReviewCard: FC<Props> = ({ proof, categories }) => {
   }
 
   return (
-    <Card className="overflow-hidden">
+    <Card ref={cardRef} className="overflow-hidden">
       <CardContent className="flex flex-col gap-4">
         <div className="flex items-start gap-3">
           <GitPullRequest aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-success" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <h3 className="text-base font-black text-foreground">{proof.taskTitle}</h3>
+            <h3 tabIndex={-1} className="text-base font-bold text-foreground">
+              {proof.taskTitle}
+            </h3>
             <p className="text-xs text-muted-foreground">
-              <span className="font-bold text-foreground">{proof.userDisplayName}</span>{" "}
-              {proof.ownTask ? "added their own task, suggests" : "wants"}{" "}
-              <span className="font-mono">{proof.points} pts</span> · {proof.categoryName} ·{" "}
+              <span className="font-bold text-foreground">{proof.userDisplayName}</span> ·{" "}
+              {proof.ownTask && "Own task, suggests "}
+              <span className="font-mono">{proof.points} points</span> · {proof.categoryName} ·{" "}
               <time dateTime={proof.submittedAt}>{formatDateTime(proof.submittedAt)}</time>
             </p>
           </div>
           {proof.requestedFromMe && (
-            <Badge variant="pending" className="shrink-0 font-black">
+            <Badge variant="pending" className="shrink-0 font-bold">
               Review requested
             </Badge>
           )}
@@ -181,11 +217,26 @@ export const ReviewCard: FC<Props> = ({ proof, categories }) => {
                     });
                   }}
                 />
-                {!editing && (
+                {editing ? (
                   <Button
                     variant="ghost"
                     size="sm"
                     className="ml-auto"
+                    disabled={approve.pending}
+                    onClick={() => {
+                      setEdit(original);
+                      setEditing(false);
+                    }}
+                  >
+                    <RotateCcw aria-hidden="true" />
+                    Reset
+                  </Button>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="ml-auto"
+                    disabled={approve.pending}
                     onClick={() => {
                       setEditing(true);
                     }}
@@ -199,7 +250,7 @@ export const ReviewCard: FC<Props> = ({ proof, categories }) => {
             <div className="grid grid-cols-2 gap-3">
               <Button
                 size="lg"
-                disabled={approve.pending}
+                pending={approve.pending}
                 onClick={() => {
                   approve.run(
                     proof.ownTask
@@ -217,6 +268,7 @@ export const ReviewCard: FC<Props> = ({ proof, categories }) => {
               <Button
                 size="lg"
                 variant="outline"
+                disabled={approve.pending}
                 onClick={() => {
                   setStage("rejecting");
                 }}

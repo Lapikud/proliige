@@ -77,12 +77,14 @@ const toReportedView = ({
   })),
 });
 
+const HISTORY_LIMIT = 25;
+
 const ReviewPage: FC<PageProps<"/admin/review">> = async ({ searchParams }) => {
   const user = await requireUser(userCanReviewProofs);
   const { filters, view } = readReviewQuery(await searchParams);
   const [pending, history, reported, categories] = await Promise.all([
     proofService.listPendingProofs(user, filters),
-    proofService.listReviewedProofs(user, 25, filters),
+    proofService.listReviewedProofs(user, HISTORY_LIMIT, filters),
     proofService.listReportedProofs(user, filters),
     categoryService.listCategories(user),
   ]);
@@ -95,8 +97,8 @@ const ReviewPage: FC<PageProps<"/admin/review">> = async ({ searchParams }) => {
   const hasFilters = filterCount > 0;
   const emptyQueueTitle = showAll ? "Nothing to review" : "No review requests";
   const emptyQueueDescription = showAll
-    ? "New proofs will appear here as members submit them."
-    : "When a member asks you to review a proof, it shows up here.";
+    ? "New proofs will appear here as pixels submit them."
+    : "When a pixel asks you to review a proof, it shows up here.";
   const filteredDescription = "Try changing the filters or use Reset to show all results.";
   const reportedViews = reported.map(toReportedView);
   const shown = showAll ? views : requested;
@@ -148,7 +150,7 @@ const ReviewPage: FC<PageProps<"/admin/review">> = async ({ searchParams }) => {
           </nav>
 
           {showReported ? (
-            <div tabIndex={0} className={scrollArea}>
+            <div tabIndex={0} role="region" aria-label="Reported posts" className={scrollArea}>
               {reportedViews.length === 0 && (
                 <EmptyState
                   title={hasFilters ? "No matching reported posts" : "No reported posts"}
@@ -168,7 +170,12 @@ const ReviewPage: FC<PageProps<"/admin/review">> = async ({ searchParams }) => {
               </ul>
             </div>
           ) : (
-            <div tabIndex={0} className={scrollArea}>
+            <div
+              tabIndex={0}
+              role="region"
+              aria-labelledby="pending-heading"
+              className={scrollArea}
+            >
               {shown.length === 0 && (
                 <EmptyState
                   title={hasFilters ? "No matching proofs" : emptyQueueTitle}
@@ -189,11 +196,16 @@ const ReviewPage: FC<PageProps<"/admin/review">> = async ({ searchParams }) => {
         <section aria-labelledby="history-heading" className="flex flex-col gap-3 lg:min-h-0">
           <h2
             id="history-heading"
-            className="flex min-h-11 items-center border-b border-border text-xl font-black lg:mx-3"
+            className="flex min-h-11 items-center justify-between gap-2 border-b border-border text-lg font-bold lg:mx-3"
           >
             Recently reviewed
+            {history.length >= HISTORY_LIMIT && (
+              <span className="text-xs font-normal text-muted-foreground">
+                Last {HISTORY_LIMIT}
+              </span>
+            )}
           </h2>
-          <div tabIndex={0} className={scrollArea}>
+          <div tabIndex={0} role="region" aria-labelledby="history-heading" className={scrollArea}>
             {history.length === 0 && (
               <EmptyState
                 title={hasFilters ? "No matching reviewed proofs" : "No reviewed proofs"}
@@ -256,10 +268,10 @@ const QueueTab: FC<QueueTabProps> = ({ href, active, count, children }) => (
     scroll={false}
     aria-current={active ? "page" : undefined}
     className={cn(
-      "inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm whitespace-nowrap",
+      "inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-bold whitespace-nowrap",
       active
-        ? "border-primary font-black text-foreground"
-        : "border-transparent font-bold text-muted-foreground hover:text-foreground",
+        ? "border-primary text-foreground"
+        : "border-transparent text-muted-foreground hover:text-foreground",
     )}
   >
     {children}

@@ -1,16 +1,11 @@
 "use client";
 
 import { type FC, useState } from "react";
+import { toast } from "sonner";
 import { deleteCategoryAction } from "~/actions/category";
 import { useAction } from "~/lib/form";
 import { Button } from "../../ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "../../ui/dialog";
+import { Dialog, DialogContent, DialogHeader } from "../../ui/dialog";
 import { EmptyState, ErrorState } from "../../ui/feedback";
 import { CreateCategoryForm } from "./createForm";
 import { EditCategoryForm } from "./editForm";
@@ -35,21 +30,11 @@ export const CategoryManagementDialog: FC<Props> = ({ open, categories, tasks, o
       }}
     >
       <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-2xl overflow-y-auto p-0">
-        <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-card px-4 py-4 sm:px-6">
-          <div className="space-y-1">
-            <DialogTitle className="text-xl font-bold text-card-foreground">
-              Manage categories
-            </DialogTitle>
-            <DialogDescription className="text-sm text-muted-foreground">
-              Create, rename, or remove the groups used to organize tasks.
-            </DialogDescription>
-          </div>
-          <DialogClose asChild>
-            <Button type="button" size="sm" variant="ghost">
-              Close
-            </Button>
-          </DialogClose>
-        </header>
+        <DialogHeader
+          className="sticky top-0 z-10 border-b border-border bg-card px-4 py-4 sm:px-6"
+          title="Manage categories"
+          description="Create, rename, or remove the groups used to organize tasks."
+        />
 
         <div className="space-y-6 p-4 sm:p-6">
           <section aria-labelledby="new-category-heading" className="space-y-3">
@@ -113,6 +98,9 @@ const CategoryRow: FC<CategoryRowProps> = ({
 }) => {
   const [confirming, setConfirming] = useState(false);
   const remove = useAction(deleteCategoryAction, {
+    onSuccess: () => {
+      toast.success(`Deleted "${category.name}".`);
+    },
     onError: () => {
       setConfirming(false);
     },
@@ -126,8 +114,7 @@ const CategoryRow: FC<CategoryRowProps> = ({
         <div className="min-w-0 flex-1">
           <p className="font-medium text-foreground">{category.name}</p>
           <p className="text-xs text-muted-foreground">
-            {category.slug} · {taskCount} total {taskCount === 1 ? "task" : "tasks"} (archived
-            included)
+            {category.slug} · {taskCount} {taskCount === 1 ? "task" : "tasks"}, incl. archived
           </p>
           {taskCount > 0 && (
             <p className="mt-1 text-xs text-muted-foreground">

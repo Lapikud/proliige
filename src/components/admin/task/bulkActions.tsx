@@ -47,14 +47,14 @@ export function TaskBulkActions({ tasks, categories, categoryId, onDone }: Props
             taskIds: changedIds,
             archived: false,
           }),
-        `Reactivated ${count(changedIds.length)}.`,
+        `Unarchived ${count(changedIds.length)}.`,
       );
     },
   });
   const reactivate = useAction(setTasksArchivedAction, {
     onSuccess: (changedIds) => {
       onDone();
-      if (changedIds.length > 0) toast.success(`Reactivated ${count(changedIds.length)}.`);
+      if (changedIds.length > 0) toast.success(`Unarchived ${count(changedIds.length)}.`);
     },
   });
   const pending = move.pending || archive.pending || reactivate.pending;
@@ -123,8 +123,8 @@ export function TaskBulkActions({ tasks, categories, categoryId, onDone }: Props
         <Button
           size="sm"
           variant="subtle"
-          aria-label={`Reactivate ${count(archivedIds.length)}`}
-          title={`Reactivate ${count(archivedIds.length)}`}
+          aria-label={`Unarchive ${count(archivedIds.length)}`}
+          title={`Unarchive ${count(archivedIds.length)}`}
           disabled={pending}
           pending={reactivate.pending}
           onClick={() => {
