@@ -17,9 +17,10 @@ import type { CategoryView, TaskView } from "./model";
 
 interface Props {
   readonly categories: Array<CategoryView>;
+  readonly suggesting?: boolean;
 }
 
-export const TaskFields: FC<Props> = ({ categories }) => {
+export const TaskFields: FC<Props> = ({ categories, suggesting = false }) => {
   const { control, setValue } = useFormContext<{ task: TaskValues }>();
   const [policy, photoRequired, cooldownSeconds] = useWatch({
     control,
@@ -48,21 +49,28 @@ export const TaskFields: FC<Props> = ({ categories }) => {
             </Select>
           )}
         </Field>
-        <Field name="task.points" label="Points" options={{ valueAsNumber: true }}>
+        <Field
+          name="task.points"
+          label={suggesting ? "Points you think it is worth" : "Points"}
+          {...(suggesting ? { hint: "An admin sets the final points when publishing." } : {})}
+          options={{ valueAsNumber: true }}
+        >
           {(control) => <Input type="number" min={0} step={1} {...control} />}
         </Field>
-        <Field name="task.policy" label="Completion policy">
-          {(control) => (
-            <Select {...control}>
-              {taskPolicies.map((value) => (
-                <option key={value} value={value}>
-                  {describeTaskPolicy(value)}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        {completionPolicy(policy).usesCooldown && (
+        {!suggesting && (
+          <Field name="task.policy" label="Completion policy">
+            {(control) => (
+              <Select {...control}>
+                {taskPolicies.map((value) => (
+                  <option key={value} value={value}>
+                    {describeTaskPolicy(value)}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        )}
+        {!suggesting && completionPolicy(policy).usesCooldown && (
           <Field name="task.cooldownSeconds" label="Cooldown">
             {(field) => (
               <>
@@ -96,19 +104,21 @@ export const TaskFields: FC<Props> = ({ categories }) => {
         )}
       </div>
 
-      <div className="flex flex-wrap gap-x-6 gap-y-2">
-        <Field name="task.photoRequired" label="Require photos" inline>
-          {(control) => <Checkbox {...control} />}
-        </Field>
-        <Field name="task.textRequired" label="Require a written answer" inline>
-          {(control) => <Checkbox {...control} />}
-        </Field>
-        <Field name="task.showOnFeed" label="Show proofs on the feed" inline>
-          {(control) => <Checkbox {...control} />}
-        </Field>
-      </div>
-      {photoRequired && (
-        <Field name="task.photoInstructions" label="Instructions shown to the user">
+      {!suggesting && (
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <Field name="task.photoRequired" label="Require photos" inline>
+            {(control) => <Checkbox {...control} />}
+          </Field>
+          <Field name="task.textRequired" label="Require a written answer" inline>
+            {(control) => <Checkbox {...control} />}
+          </Field>
+          <Field name="task.showOnFeed" label="Show proofs on the feed" inline>
+            {(control) => <Checkbox {...control} />}
+          </Field>
+        </div>
+      )}
+      {!suggesting && photoRequired && (
+        <Field name="task.photoInstructions" label="Instructions shown to the pixel">
           {(control) => <Input placeholder="Upload a photo of the sorted recycling" {...control} />}
         </Field>
       )}

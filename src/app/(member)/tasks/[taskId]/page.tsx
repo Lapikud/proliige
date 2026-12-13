@@ -81,17 +81,17 @@ const TaskPage: FC<PageProps<"/tasks/[taskId]">> = async ({ params }) => {
         </h1>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Badge>{describeTaskPolicy(task.policy)}</Badge>
-          {cooldown && <Badge>every {cooldown}</Badge>}
+          {cooldown && <Badge>Every {cooldown}</Badge>}
           {task.photoRequired && (
             <Badge>
               <Camera className="size-3.5" aria-hidden />
-              photo required
+              Photo required
             </Badge>
           )}
           {task.textRequired && (
             <Badge>
               <PenLine className="size-3.5" aria-hidden />
-              written answer
+              Written answer required
             </Badge>
           )}
         </div>

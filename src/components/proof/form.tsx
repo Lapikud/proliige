@@ -34,6 +34,7 @@ export const ProofForm: FC<Props> = ({
   onSubmitted,
 }) => {
   const [proofRef] = useState(() => crypto.randomUUID());
+  const [uploading, setUploading] = useState(false);
   const { form, submit, pending } = useActionForm(proofSchema, submitProofAction, {
     defaultValues: {
       taskId,
@@ -50,6 +51,10 @@ export const ProofForm: FC<Props> = ({
   });
   const missingPhotos = photoRequired && objectKeys.length === 0;
   const missingText = textRequired && textAnswer.trim().length === 0;
+  let blocker: string | null = null;
+  if (uploading) blocker = "Waiting for photos to upload…";
+  else if (missingText) blocker = "Write your answer to submit.";
+  else if (missingPhotos) blocker = "Add at least one photo to submit.";
 
   return (
     <Form
@@ -89,18 +94,25 @@ export const ProofForm: FC<Props> = ({
             <span className="font-normal text-muted-foreground">· at least one required</span>
           )}
         </h3>
-        <PhotoPicker proofRef={proofRef} instructions={photoInstructions} />
+        <PhotoPicker
+          proofRef={proofRef}
+          instructions={photoInstructions}
+          required={photoRequired}
+          onUploadingChange={setUploading}
+        />
       </section>
       {reviewers.length > 0 && <ReviewerPicker reviewers={reviewers} />}
       <FormError />
       <FormActions className="justify-end border-t border-border pt-4">
+        {blocker && <p className="text-sm text-muted-foreground">{blocker}</p>}
         <Button
           type="submit"
           size="lg"
           className="w-full sm:w-auto"
-          disabled={pending || missingPhotos || missingText}
+          disabled={blocker !== null}
+          pending={pending}
         >
-          {pending ? "Submitting…" : `Submit for ${points} pts`}
+          {pending ? "Submitting…" : `Submit for ${String(points)} points`}
         </Button>
       </FormActions>
     </Form>

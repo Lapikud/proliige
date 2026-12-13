@@ -11,6 +11,8 @@ import { ErrorState } from "../ui/feedback";
 interface Props {
   proofRef: string;
   instructions: string | null;
+  required: boolean;
+  onUploadingChange: (uploading: boolean) => void;
 }
 
 interface Preview {
@@ -22,7 +24,7 @@ interface Preview {
 const { maxFileSizeBytes, maxPhotosPerProof } = photoLimits;
 const maxMegabytes = Math.floor(maxFileSizeBytes / (1024 * 1024));
 
-export const PhotoPicker: FC<Props> = ({ proofRef, instructions }) => {
+export const PhotoPicker: FC<Props> = ({ proofRef, instructions, required, onUploadingChange }) => {
   const { setValue } = useFormContext<ProofValues>();
   const objectKeys = useWatch<ProofValues, "objectKeys">({ name: "objectKeys" });
   const [previews, setPreviews] = useState<Array<Preview>>([]);
@@ -35,9 +37,14 @@ export const PhotoPicker: FC<Props> = ({ proofRef, instructions }) => {
     setValue("objectKeys", keys, { shouldValidate: true });
   };
 
+  const setBusy = (busy: boolean) => {
+    setUploading(busy);
+    onUploadingChange(busy);
+  };
+
   const add = async (files: FileList | null) => {
     setError(null);
-    setUploading(true);
+    setBusy(true);
     const added: Array<Preview> = [];
 
     for (const file of Array.from(files ?? []).slice(0, remaining)) {
@@ -56,7 +63,7 @@ export const PhotoPicker: FC<Props> = ({ proofRef, instructions }) => {
 
     setPreviews((current) => [...current, ...added]);
     setKeys([...objectKeys, ...added.map((preview) => preview.objectKey)]);
-    setUploading(false);
+    setBusy(false);
   };
 
   const remove = (objectKey: string) => {
@@ -66,7 +73,7 @@ export const PhotoPicker: FC<Props> = ({ proofRef, instructions }) => {
 
   return (
     <fieldset className="flex flex-col gap-2 border-0 p-0">
-      <legend className="sr-only">Photos (required)</legend>
+      <legend className="sr-only">{required ? "Photos (required)" : "Photos (optional)"}</legend>
       {instructions && <p className="text-sm text-muted-foreground">{instructions}</p>}
 
       <ul className="grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-5">

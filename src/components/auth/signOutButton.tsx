@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentProps, FC } from "react";
+import { toast } from "sonner";
 import { logoutAction } from "~/actions/auth";
 import { useAction } from "~/lib/form";
 import { forgetThisBrowser } from "../notifications/desktop";
@@ -10,7 +11,11 @@ export const SignOutButton: FC<{
   className?: string;
   variant?: ComponentProps<typeof Button>["variant"];
 }> = ({ className, variant }) => {
-  const { run, pending } = useAction(logoutAction);
+  const { run, pending } = useAction(logoutAction, {
+    onError: (message) => {
+      toast.error(message);
+    },
+  });
 
   return (
     <Button
@@ -26,7 +31,7 @@ export const SignOutButton: FC<{
           });
       }}
     >
-      Sign out
+      {pending ? "Signing out…" : "Sign out"}
     </Button>
   );
 };

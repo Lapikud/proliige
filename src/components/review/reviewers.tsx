@@ -53,11 +53,13 @@ export const ReviewerList: FC<ReviewerListProps> = ({ requested, status, reviewe
 
 const ReviewState: FC<{ state: ProofStatus }> = ({ state }) => {
   if (state === "approved") {
-    return <Check aria-label="Approved" className="size-4 text-success" />;
+    return <Check role="img" aria-label="Approved" className="size-4 text-success" />;
   }
   if (state === "rejected") {
-    return <X aria-label="Rejected" className="size-4 text-destructive" />;
+    return <X role="img" aria-label="Rejected" className="size-4 text-destructive" />;
   }
 
-  return <Circle aria-label="Awaiting review" className="size-3 fill-primary text-primary" />;
+  return (
+    <Circle role="img" aria-label="Awaiting review" className="size-3 fill-primary text-primary" />
+  );
 };

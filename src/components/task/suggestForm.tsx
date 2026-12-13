@@ -27,7 +27,7 @@ export const SuggestTaskForm: FC<{ categories: ReadonlyArray<Category> }> = ({ c
       onSubmit={submit}
       className="gap-5 rounded-2xl border border-border bg-card p-4 shadow-card sm:p-5"
     >
-      <TaskFields categories={[...categories]} />
+      <TaskFields categories={[...categories]} suggesting />
       <FormError />
       <FormActions className="justify-end border-t border-border pt-4">
         <Button type="submit" disabled={pending}>

@@ -86,7 +86,9 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
     <Page
       title={profile.displayName}
       description={
-        profile.excluded ? "Not on the public leaderboard" : `Standing on ${formatDate(new Date())}`
+        profile.excluded
+          ? "Not on the public leaderboard"
+          : `Points as of ${formatDate(new Date())}`
       }
       actions={
         <div className="flex items-center gap-2">
@@ -118,7 +120,7 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
                 <span className="text-xs font-normal"> of {ranking.length}</span>
               </Stat>
               <Stat label="Points">{points}</Stat>
-              <Stat label="Tasks done">{standing?.approvedProofs ?? 0}</Stat>
+              <Stat label="Approved proofs">{standing?.approvedProofs ?? 0}</Stat>
             </dl>
           )}
 
@@ -193,7 +195,7 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
                   rel="noreferrer"
                   className="inline-flex items-center gap-2 text-sm font-bold text-foreground underline underline-offset-4"
                 >
-                  FreeIPA server
+                  Manage your account (FreeIPA)
                   <ExternalLink aria-hidden="true" className="size-4" />
                 </Link>
                 <SignOutButton variant="danger" />

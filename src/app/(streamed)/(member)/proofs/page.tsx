@@ -38,7 +38,7 @@ const ProofsPage: FC = async () => {
     .filter((group) => group.entries.length > 0);
 
   return (
-    <Page title="My proofs" description="Points are awarded once an admin approves a proof.">
+    <Page title="My proofs" description="Points are awarded once a reviewer approves a proof.">
       {entries.length === 0 && (
         <EmptyState
           title="You have not submitted anything yet"

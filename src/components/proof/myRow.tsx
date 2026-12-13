@@ -21,7 +21,7 @@ export const MyProofRow: FC<Props> = ({
     reviewedByName,
   },
 }) => {
-  let review = "any admin can review it";
+  let review = "any reviewer can review it";
   if (reviewedByName !== null) review = `reviewed by ${reviewedByName}`;
   else if (requestedReviewers.length > 0) {
     review = `waiting on ${requestedReviewers.map((reviewer) => reviewer.displayName).join(", ")}`;

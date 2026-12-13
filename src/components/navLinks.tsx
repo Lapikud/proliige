@@ -61,6 +61,7 @@ export const HeaderNav: FC<{ items: ReadonlyArray<NavItem> }> = ({ items }) => {
                   )}
                 >
                   {item.count}
+                  <span className="sr-only"> waiting</span>
                 </span>
               )}
             </Link>
@@ -104,6 +105,7 @@ export const TabBar: FC<{ items: ReadonlyArray<NavItem> }> = ({ items }) => {
               {item.count !== undefined && item.count > 0 && (
                 <span className="absolute -top-1 -right-1 min-w-4 rounded-full bg-foreground px-1 text-center font-mono text-[10px] leading-4 text-primary">
                   {item.count}
+                  <span className="sr-only"> waiting</span>
                 </span>
               )}
             </span>
