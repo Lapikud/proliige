@@ -31,7 +31,7 @@ export const PhotoPicker: FC<Props> = ({ proofRef, instructions, required, onUpl
   const objectKeys = useWatch<ProofValues, "objectKeys">({ name: "objectKeys" });
   const [previews, setPreviews] = useState<Array<Preview>>([]);
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Array<string>>([]);
 
   const remaining = maxPhotosPerProof - objectKeys.length;
 
@@ -45,24 +45,27 @@ export const PhotoPicker: FC<Props> = ({ proofRef, instructions, required, onUpl
   };
 
   const add = async (files: FileList | null) => {
-    setError(null);
+    const picked = Array.from(files ?? []);
+    const accepted = picked.slice(0, remaining);
     setBusy(true);
-    const added: Array<Preview> = [];
 
-    for (const file of Array.from(files ?? []).slice(0, remaining)) {
-      const problem = checkFile(file);
-      if (problem) {
-        setError(problem);
-        continue;
-      }
-      const uploaded = await upload(file, proofRef);
-      if ("error" in uploaded) {
-        setError(uploaded.error);
-        continue;
-      }
-      added.push(uploaded);
+    const results = await Promise.all(
+      accepted.map(async (file) => {
+        const problem = checkFile(file);
+        const uploaded = problem ? { error: problem } : await upload(file, proofRef);
+
+        return "error" in uploaded ? { error: `${file.name}: ${uploaded.error}` } : uploaded;
+      }),
+    );
+    const added = results.flatMap((result) => ("error" in result ? [] : [result]));
+    const failed = results.flatMap((result) => ("error" in result ? [result.error] : []));
+    if (picked.length > accepted.length) {
+      failed.push(
+        `${String(picked.length - accepted.length)} left out: at most ${String(maxPhotosPerProof)} photos per proof.`,
+      );
     }
 
+    setErrors(failed);
     setPreviews((current) => [...current, ...added]);
     setKeys([...objectKeys, ...added.map((preview) => preview.objectKey)]);
     setBusy(false);
@@ -141,17 +144,25 @@ export const PhotoPicker: FC<Props> = ({ proofRef, instructions, required, onUpl
           Uploading…
         </p>
       )}
-      {error && <ErrorState description={error} />}
+      {errors.length > 0 && (
+        <ErrorState title="Some photos were not added">
+          <ul className="list-none p-0 text-sm text-foreground/80">
+            {errors.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        </ErrorState>
+      )}
     </fieldset>
   );
 };
 
 function checkFile(file: File): string | null {
   if (!isAllowedContentType(file.type)) {
-    return "Only JPEG, PNG, and WebP photos are accepted.";
+    return "only JPEG, PNG, and WebP photos are accepted.";
   }
   if (file.size > maxFileSizeBytes) {
-    return `Photos must be ${maxMegabytes} MB or smaller.`;
+    return `${(file.size / (1024 * 1024)).toFixed(1)} MB is over the ${String(maxMegabytes)} MB limit.`;
   }
 
   return null;
@@ -167,12 +178,12 @@ async function upload(file: File, proofRef: string): Promise<Preview | { error: 
     body,
   }).catch(() => null);
   if (!response?.ok) {
-    return { error: "The upload failed. Please try again." };
+    return { error: "the upload failed. Try again." };
   }
 
   const uploaded = uploadResponse.safeParse(await response.json());
   if (!uploaded.success) {
-    return { error: "The upload failed. Please try again." };
+    return { error: "the upload failed. Try again." };
   }
 
   return {
