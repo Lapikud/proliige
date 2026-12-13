@@ -118,6 +118,13 @@ export function RecognitionForm({
     onBadgeCreated?.(badge);
   };
 
+  const shownRecipients = recipients.filter(({ displayName }) =>
+    displayName.toLowerCase().includes(recipientSearch.trim().toLowerCase()),
+  );
+  const shownIds = new Set(shownRecipients.map(({ id }) => id));
+  const allShownSelected =
+    shownRecipients.length > 0 && shownRecipients.every(({ id }) => recipientIds.includes(id));
+
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       {editing ? (
@@ -145,28 +152,45 @@ export function RecognitionForm({
                   setRecipientSearch(event.target.value);
                 }}
               />
+              {shownRecipients.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="self-start"
+                  onClick={() => {
+                    setRecipientIds((current) =>
+                      allShownSelected
+                        ? current.filter((id) => !shownIds.has(id))
+                        : [...new Set([...current, ...shownIds])],
+                    );
+                  }}
+                >
+                  {allShownSelected
+                    ? "Clear selection"
+                    : recipientSearch.trim()
+                      ? `Select all ${shownRecipients.length} shown`
+                      : `Select all ${recipients.length}`}
+                </Button>
+              )}
               <ul className="flex max-h-48 list-none flex-col overflow-y-auto rounded-xl border border-border p-1">
-                {recipients
-                  .filter(({ displayName }) =>
-                    displayName.toLowerCase().includes(recipientSearch.trim().toLowerCase()),
-                  )
-                  .map((recipient) => (
-                    <li key={recipient.id}>
-                      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 hover:bg-muted">
-                        <Checkbox
-                          checked={recipientIds.includes(recipient.id)}
-                          onChange={(event) => {
-                            setRecipientIds((current) =>
-                              event.target.checked
-                                ? [...current, recipient.id]
-                                : current.filter((id) => id !== recipient.id),
-                            );
-                          }}
-                        />
-                        <span className="text-sm">{recipient.displayName}</span>
-                      </label>
-                    </li>
-                  ))}
+                {shownRecipients.map((recipient) => (
+                  <li key={recipient.id}>
+                    <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 hover:bg-muted">
+                      <Checkbox
+                        checked={recipientIds.includes(recipient.id)}
+                        onChange={(event) => {
+                          setRecipientIds((current) =>
+                            event.target.checked
+                              ? [...current, recipient.id]
+                              : current.filter((id) => id !== recipient.id),
+                          );
+                        }}
+                      />
+                      <span className="text-sm">{recipient.displayName}</span>
+                    </label>
+                  </li>
+                ))}
               </ul>
             </>
           )}

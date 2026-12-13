@@ -27,7 +27,7 @@ export const publishRecognitionSchema = z.object({
   recipientIds: z
     .array(z.uuid())
     .min(1, "Choose at least one pixel to recognize.")
-    .max(100, "Recognize at most 100 pixels at once.")
+    .max(500, "Recognize at most 500 pixels at once.")
     .refine((ids) => new Set(ids).size === ids.length, "Choose each pixel only once."),
   description: z
     .string()
