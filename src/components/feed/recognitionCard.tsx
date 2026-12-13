@@ -54,7 +54,13 @@ export const RecognitionCard: FC<Props> = ({
   }
 
   return (
-    <Card className={cn("overflow-hidden", !post.comments.open && "pb-2", removed && "dark")}>
+    <Card
+      className={cn(
+        "overflow-hidden",
+        !post.comments.open && "pb-2",
+        removed && "border-dashed bg-muted",
+      )}
+    >
       {removed && (
         <p className="flex items-center gap-2 border-b border-border px-4 py-2 text-xs font-semibold text-muted-foreground">
           <EyeOff className="size-3.5 shrink-0" aria-hidden />

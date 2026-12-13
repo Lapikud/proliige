@@ -28,7 +28,7 @@ const NotificationsPage: FC = async () => {
       <ul className="flex list-none flex-col gap-2 p-0">
         {items.map((item) => (
           <li key={item.id}>
-            <Card className={cn(item.readAt === null && "border-foreground")}>
+            <Card className={cn(item.readAt === null && "border-brand-ink/30 bg-brand-soft/40")}>
               <CardContent className="flex flex-wrap items-start justify-between gap-3 p-4">
                 <div className="flex flex-col gap-1">
                   <p className="flex items-center gap-2 text-sm font-bold text-foreground">

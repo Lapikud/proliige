@@ -23,7 +23,7 @@ export const Navbar: FC = async () => {
   return (
     <>
       <div className="sticky top-0 z-50">
-        <header className="relative bg-ink text-white">
+        <header className="relative bg-ink pt-[env(safe-area-inset-top)] text-white">
           <div className="relative z-10 mx-auto flex h-16 w-full max-w-5xl items-center gap-4 px-4 sm:px-6 md:h-(--nav-h)">
             <Link href="/" className="shrink-0 rounded-lg">
               <Image
@@ -56,7 +56,7 @@ export const Navbar: FC = async () => {
                   <Link
                     href={`/users/${user.id}`}
                     aria-label="View your profile"
-                    className="rounded-full lg:hidden"
+                    className="rounded-full p-1.5 lg:hidden"
                   >
                     <UserAvatar
                       name={user.displayName}

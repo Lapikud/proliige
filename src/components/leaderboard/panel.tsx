@@ -43,9 +43,9 @@ export const LeaderboardPanel: FC<Props> = ({ rows, currentUserId, leaderId, per
                 <span
                   className={cn(
                     "inline-flex h-7 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs",
-                    rank === 1 && "border-2 border-foreground bg-primary font-bold shadow-hard-sm",
-                    rank === 2 && "border-2 border-foreground bg-silver font-bold shadow-hard-sm",
-                    rank === 3 && "border-2 border-foreground bg-bronze font-bold shadow-hard-sm",
+                    rank === 1 && "bg-primary font-bold text-foreground",
+                    rank === 2 && "bg-silver font-bold text-foreground",
+                    rank === 3 && "bg-bronze font-bold text-foreground",
                     rank > 3 && "text-muted-foreground",
                   )}
                 >

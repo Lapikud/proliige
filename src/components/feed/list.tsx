@@ -152,6 +152,12 @@ export const FeedList: FC<Props> = ({
         </ErrorState>
       )}
 
+      {!cursor && entries.length > 0 && (
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          You&rsquo;re all caught up.
+        </p>
+      )}
+
       {cursor && !error && (
         <div ref={loadMoreRef} className="flex min-h-16 items-center justify-center">
           {loading && (

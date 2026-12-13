@@ -61,7 +61,7 @@ export const FeedCard: FC<Props> = ({ entry, canReact, canModerate, viewerId }) 
       className={cn(
         "overflow-hidden",
         entry.photoUrls.length === 0 && !post.comments.open && "pb-4",
-        offFeed && "dark",
+        offFeed && "border-dashed bg-muted",
       )}
     >
       {offFeed && (

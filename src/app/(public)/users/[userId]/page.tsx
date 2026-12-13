@@ -12,7 +12,7 @@ import { ExclusionControl } from "~/components/profile/exclusionControl";
 import { type PointsBar, PointsChart } from "~/components/profile/pointsChart";
 import { UserPicker } from "~/components/profile/userPicker";
 import { UserAvatar } from "~/components/ui/avatar";
-import { Card, CardContent } from "~/components/ui/card";
+import { Card, CardContent, CardTitle } from "~/components/ui/card";
 import { Page } from "~/components/ui/page";
 import { pointsConfig } from "~/config/points";
 import { env } from "~/env.config";
@@ -95,7 +95,7 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
           )}
           <UserAvatar
             name={profile.displayName}
-            className="size-14 text-lg ring-2 ring-foreground"
+            className="size-14 text-lg ring-2 ring-border"
             crowned={crowned}
           />
         </div>
@@ -106,7 +106,7 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
           {badges.length > 0 && (
             <Card>
               <CardContent className="flex flex-col gap-3">
-                <h2 className="text-base font-black">Badges</h2>
+                <CardTitle>Badges</CardTitle>
                 <EarnedBadges badges={badges} />
               </CardContent>
             </Card>
@@ -126,7 +126,7 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
             <Card>
               <CardContent className="flex flex-col gap-2">
                 <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="text-base font-black">Goal</h2>
+                  <CardTitle>Goal</CardTitle>
                   <span className="font-mono text-sm tabular-nums">
                     {points} / {pointsConfig.goal}
                   </span>
@@ -158,7 +158,7 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
           {!profile.excluded && (
             <Card>
               <CardContent className="flex flex-col gap-4">
-                <h2 className="text-base font-black">Points compared to others</h2>
+                <CardTitle>Points compared to others</CardTitle>
                 <PointsChart bars={chartBars(ranking, profile.displayName, userId)} />
               </CardContent>
             </Card>
@@ -175,14 +175,14 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
           )}
           <Card>
             <CardContent className="flex flex-col gap-2">
-              <h2 className="text-base font-black">History</h2>
+              <CardTitle>History</CardTitle>
               <CompletedTasks entries={completed.entries} />
             </CardContent>
           </Card>
           {isOwnProfile && (
             <Card>
               <CardContent className="flex flex-col items-start gap-4">
-                <h2 className="text-base font-black">Settings</h2>
+                <CardTitle>Settings</CardTitle>
                 <section className="w-full">
                   <h3 className="mb-2 text-sm font-bold">Notifications</h3>
                   <DesktopNotifications vapidPublicKey={env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null} />
@@ -214,12 +214,12 @@ const Stat: FC<{
   <div
     className={
       highlight
-        ? "flex flex-col gap-1 rounded-2xl border-2 border-foreground bg-primary p-3 shadow-hard"
+        ? "flex flex-col gap-1 rounded-2xl border border-brand-ink/20 bg-brand-soft p-3 shadow-card"
         : "flex flex-col gap-1 rounded-2xl border border-border bg-card p-3 shadow-card"
     }
   >
     <dt className="text-xs font-bold">{label}</dt>
-    <dd className="font-mono text-2xl tabular-nums">{children}</dd>
+    <dd className="font-mono text-xl tabular-nums sm:text-2xl">{children}</dd>
   </div>
 );
 

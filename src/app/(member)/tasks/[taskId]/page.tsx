@@ -64,7 +64,7 @@ const TaskPage: FC<PageProps<"/tasks/[taskId]">> = async ({ params }) => {
       <div className="flex items-center justify-between gap-3">
         <Link
           href="/tasks"
-          className="inline-flex min-h-9 items-center gap-1 rounded-lg text-sm font-semibold text-muted-foreground hover:text-foreground"
+          className="inline-flex min-h-11 items-center gap-1 rounded-lg text-sm font-semibold text-muted-foreground hover:text-foreground"
         >
           <ChevronLeft className="size-4" aria-hidden />
           Tasks

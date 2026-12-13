@@ -35,6 +35,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: site.colors.ink,
   colorScheme: "light",
+  viewportFit: "cover",
 };
 
 const RootLayout: FC<LayoutProps<"/">> = ({ children }) => (
@@ -48,7 +49,7 @@ const RootLayout: FC<LayoutProps<"/">> = ({ children }) => (
     <Navbar />
     <main
       id="main"
-      className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-24 sm:px-6 sm:pt-10 md:pb-10"
+      className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-10 md:pb-10"
     >
       {children}
     </main>

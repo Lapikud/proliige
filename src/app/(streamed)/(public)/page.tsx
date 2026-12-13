@@ -61,6 +61,7 @@ const HomePage: FC<PageProps<"/">> = async ({ searchParams }) => {
         <div className="lg:hidden">
           <LeaderboardStories
             rows={ranking}
+            currentUserId={user?.id ?? null}
             leaderId={leaderId}
             period={period}
             {...(keepCategory ? { keep: keepCategory } : {})}

@@ -2,11 +2,20 @@ import { Fragment, type FC, type ReactNode } from "react";
 import { type Inline, parseMarkdown } from "~/lib/markdown";
 import { cn } from "~/lib/utils";
 
-const headingClass = {
-  1: "text-[1.25em] font-bold",
-  2: "text-[1.125em] font-bold",
-  3: "font-bold",
-} as const;
+const headings: Record<1 | 2 | 3, { tag: "h3" | "h4" | "h5"; className: string }> = {
+  1: {
+    tag: "h3",
+    className: "text-[1.25em] font-bold",
+  },
+  2: {
+    tag: "h4",
+    className: "text-[1.125em] font-bold",
+  },
+  3: {
+    tag: "h5",
+    className: "font-bold",
+  },
+};
 
 export const UserText: FC<{ text: string; markdown: boolean; className?: string }> = ({
   text,
@@ -37,10 +46,10 @@ export const Markdown: FC<{ source: string; className?: string | undefined }> = 
     {parseMarkdown(source).map((block, index) => {
       switch (block.type) {
         case "heading": {
-          const Heading = `h${String(block.level + 2)}` as "h3" | "h4" | "h5";
+          const { tag: Heading, className: headingClass } = headings[block.level];
 
           return (
-            <Heading key={index} className={headingClass[block.level]}>
+            <Heading key={index} className={headingClass}>
               {renderInline(block.children)}
             </Heading>
           );

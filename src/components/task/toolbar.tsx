@@ -19,10 +19,9 @@ export const TaskToolbar: FC<TaskToolbarProps> = ({
   searchDisabled = false,
   children,
 }) => (
-  // top-17.5 / md:top-19 sit right under the sticky navbar (h-16 + stripe, md:h-[76px]).
   <section
     aria-label={label}
-    className="sticky top-17.5 z-30 -mx-1 flex items-center gap-2 border-b border-border bg-background px-1 py-3 md:top-19"
+    className="sticky top-[calc(4.375rem+env(safe-area-inset-top))] z-30 -mx-1 flex items-center gap-2 border-b border-border bg-background px-1 py-3 md:top-[calc(var(--nav-h)+env(safe-area-inset-top))]"
   >
     <label htmlFor="task-search" className="sr-only">
       Search tasks

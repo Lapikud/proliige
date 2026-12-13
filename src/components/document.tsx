@@ -30,7 +30,12 @@ export const Document: FC<Props> = ({ children }) => (
   >
     <body className="flex min-h-full flex-col font-sans text-foreground">
       {children}
-      <Toaster position="bottom-right" closeButton richColors />
+      <Toaster
+        position="bottom-right"
+        mobileOffset={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}
+        closeButton
+        richColors
+      />
     </body>
   </html>
 );

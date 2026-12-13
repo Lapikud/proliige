@@ -97,7 +97,7 @@ export const PhotoPicker: FC<Props> = ({ proofRef, instructions }) => {
           <li className="aspect-square">
             <label
               htmlFor="photos"
-              className="flex size-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-foreground/50 bg-background text-center text-sm font-semibold text-foreground hover:border-foreground hover:bg-muted has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-not-allowed has-disabled:opacity-60"
+              className="flex size-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-input bg-background text-center text-sm font-semibold text-foreground hover:border-foreground hover:bg-muted has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-not-allowed has-disabled:opacity-60"
             >
               {uploading ? (
                 <LoaderCircle className="size-5 animate-spin" aria-hidden />
