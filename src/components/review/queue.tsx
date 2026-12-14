@@ -18,6 +18,7 @@ import { ErrorState } from "../ui/feedback";
 import { ReviewCard, type ReviewCardHandle } from "./card";
 import type { PendingProofView } from "./model";
 import { approvedToast } from "./undoApproval";
+import styles from "./reviewQueue.module.css";
 
 interface Props {
   proofs: ReadonlyArray<PendingProofView>;
@@ -108,7 +109,7 @@ export const ReviewQueue: FC<Props> = ({ proofs, categories, className, children
         </p>
       )}
       {selected.length > 0 && (
-        <div className="sticky top-0 z-10 before:absolute before:inset-x-0 before:-top-2 before:-bottom-4 before:-z-10 before:bg-background/70 before:[mask-image:linear-gradient(to_bottom,black_75%,transparent)] before:backdrop-blur-md lg:before:-inset-x-3">
+        <div className={`${styles.selectionBackdrop} sticky top-0 z-10`}>
           <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-2 pl-4 shadow-card">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-sm font-bold">{selected.length} selected</p>

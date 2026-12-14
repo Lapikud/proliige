@@ -78,11 +78,28 @@ export const setProofHiddenAction = action(
 export const undoApprovalAction = action(
   undoApprovalSchema,
   async (user, { proofIds }) => {
+    const undoneIds: Array<string> = [];
+    const failedIds: Array<string> = [];
     for (const proofId of proofIds) {
-      await proofService.undoApproval(user, proofId);
+      try {
+        await proofService.undoApproval(user, proofId);
+        undoneIds.push(proofId);
+      } catch (error) {
+        failedIds.push(proofId);
+        if (!isDomainError(error)) {
+          logger.error("review.bulk_undo_failed", error, {
+            proofId,
+            operation: "undo",
+          });
+        }
+      }
     }
 
-    return proofIds.length;
+    return {
+      undoneIds,
+      // The caller must report any approvals that could not be undone.
+      failedIds,
+    };
   },
   { revalidate: moderated },
 );
