@@ -17,6 +17,7 @@ import type { User } from "~/domain/user";
 import { requireUser } from "~/lib/user";
 import { readReviewQuery, reviewHref } from "~/lib/reviewFilters";
 import { cn } from "~/lib/utils";
+import styles from "./reviewLayout.module.css";
 
 export const metadata: Metadata = { title: "Reviews" };
 
@@ -121,7 +122,12 @@ const ReviewPage: FC<PageProps<"/admin/review">> = async ({ searchParams }) => {
         </ReviewFilterPopover>
       }
     >
-      <div className="grid grid-cols-1 gap-6 lg:-mx-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)]">
+      <div
+        className={cn(
+          styles.columns,
+          "grid grid-cols-1 gap-6 lg:-mx-3 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)]",
+        )}
+      >
         <section aria-labelledby="pending-heading" className="flex flex-col gap-3 lg:min-h-0">
           <h2 id="pending-heading" className="sr-only">
             Pending proofs
