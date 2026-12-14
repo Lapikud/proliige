@@ -48,6 +48,18 @@ export const ClampedText: FC<Props> = ({ text, markdown, className, onMore }) =>
       >
         <UserText text={text} markdown={markdown} />
       </div>
+      {clamped && (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onMore();
+          }}
+          className="mt-1 min-h-11 text-sm font-bold text-brand-ink underline-offset-4 hover:underline sm:min-h-0"
+        >
+          Show more
+        </button>
+      )}
     </div>
   );
 };

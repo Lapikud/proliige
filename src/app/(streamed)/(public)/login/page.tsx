@@ -21,12 +21,12 @@ const LoginPage: FC = async () => {
 
   return (
     <Card className="mx-auto w-full max-w-sm overflow-hidden">
-      <header className="flex flex-col gap-1 bg-ink px-6 pt-7 pb-6 text-white">
-        <h1 className="font-heading text-2xl font-bold tracking-wide uppercase">Sign in</h1>
-        <p className="text-sm text-white/75">Use your Lapikud FreeIPA account.</p>
-      </header>
       <div aria-hidden="true" className="h-1.5 bg-stripes" />
-      <CardContent className="p-6">
+      <CardContent className="flex flex-col gap-6 p-6">
+        <header className="flex flex-col gap-1">
+          <h1 className="font-heading text-2xl font-bold tracking-wide uppercase">Sign in</h1>
+          <p className="text-sm text-muted-foreground">Use your Lapikud FreeIPA account.</p>
+        </header>
         <LoginForm />
       </CardContent>
     </Card>

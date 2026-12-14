@@ -82,6 +82,18 @@ export function createNotificationAdapter(db: Database): NotificationPort {
         .where(and(eq(notifications.recipientUserId, userId), isNull(notifications.readAt)));
     },
 
+    async remove({ recipientUserId, proofId, type }) {
+      await db
+        .delete(notifications)
+        .where(
+          and(
+            eq(notifications.recipientUserId, recipientUserId),
+            eq(notifications.proofId, proofId),
+            eq(notifications.type, type),
+          ),
+        );
+    },
+
     async since(userId, notificationId) {
       const anchor = alias(notifications, "anchor");
       const anchorValue = (column: typeof anchor.createdAt | typeof anchor.id) =>

@@ -1,7 +1,9 @@
 "use client";
 
 import { Heart } from "lucide-react";
+import Link from "next/link";
 import { type FC, useState } from "react";
+import { toast } from "sonner";
 import { toggleLikeAction } from "~/actions/feed";
 import { useAction } from "~/lib/form";
 import { cn } from "~/lib/utils";
@@ -29,8 +31,9 @@ export function useLike(proofId: string, liked: boolean, count: number) {
         count: result.likeCount,
       });
     },
-    onError: () => {
+    onError: (message) => {
       setState(flip);
+      toast.error(message);
     },
   });
 
@@ -51,18 +54,36 @@ interface Props {
   disabled: boolean;
 }
 
-export const LikeButton: FC<Props> = ({ like, disabled }) => (
-  <Button
-    variant="ghost"
-    onClick={like.toggle}
-    disabled={disabled || like.pending}
-    aria-pressed={like.liked}
-    aria-label={like.liked ? "Remove your like" : "Like this proof"}
-  >
-    <Heart
-      aria-hidden="true"
-      className={cn("size-5!", like.liked && "fill-primary text-primary")}
-    />
-    <span className="tabular-nums">{like.count}</span>
-  </Button>
-);
+export const LikeButton: FC<Props> = ({ like, disabled }) => {
+  const content = (
+    <>
+      <Heart
+        aria-hidden="true"
+        className={cn("size-5!", like.liked && "fill-primary text-primary")}
+      />
+      <span className="tabular-nums">{like.count}</span>
+    </>
+  );
+
+  if (disabled) {
+    return (
+      <Button asChild variant="ghost">
+        <Link href="/login" aria-label={`Sign in to like this post, ${String(like.count)} likes`}>
+          {content}
+        </Link>
+      </Button>
+    );
+  }
+
+  return (
+    <Button
+      variant="ghost"
+      onClick={like.toggle}
+      disabled={like.pending}
+      aria-pressed={like.liked}
+      aria-label={like.liked ? "Remove your like" : "Like this post"}
+    >
+      {content}
+    </Button>
+  );
+};

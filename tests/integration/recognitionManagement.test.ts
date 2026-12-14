@@ -47,7 +47,7 @@ async function seed() {
     imageUrl: null,
   });
   await service.publish(people.admin, {
-    recipientId: people.alice.id,
+    recipientIds: [people.alice.id],
     description: "Ran the soldering workshop.",
     points: 30,
     badgeIds: [badge.id],

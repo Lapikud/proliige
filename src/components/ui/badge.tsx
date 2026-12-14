@@ -13,8 +13,7 @@ const badgeVariants = cva(
         approved: "border-success/20 bg-success-soft text-success",
         rejected: "border-destructive/20 bg-destructive-soft text-destructive",
         outline: "border-border-strong bg-background text-foreground",
-        points:
-          "rounded-lg border-foreground bg-primary font-mono text-primary-foreground shadow-hard-sm",
+        points: "rounded-lg border-brand-ink/20 bg-primary font-mono text-primary-foreground",
       },
     },
     defaultVariants: { variant: "neutral" },

@@ -45,7 +45,7 @@ export const TaskList: FC<{ readonly tasks: ReadonlyArray<BrowsableTask> }> = ({
 
   if (tasks.length === 0) {
     return (
-      <EmptyState title="No open tasks" description="Check back once the board has added some.">
+      <EmptyState title="No open tasks" description="Check back once an admin has added some.">
         <Button asChild variant="outline">
           <Link href="/proofs">See my proofs</Link>
         </Button>

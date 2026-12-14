@@ -7,6 +7,7 @@ import type { RecognitionBadge } from "~/core/ports/recognition";
 import { useAction } from "~/lib/form";
 import { Button } from "~/components/ui/button";
 import { Input, Label } from "~/components/ui/formControls";
+import { ErrorState } from "~/components/ui/feedback";
 
 export function BadgeCreator({ onCreated }: { onCreated?: (badge: RecognitionBadge) => void }) {
   const [open, setOpen] = useState(false);
@@ -81,11 +82,7 @@ export function BadgeCreator({ onCreated }: { onCreated?: (badge: RecognitionBad
               className="size-12 rounded-full object-cover"
             />
           )}
-          {action.error && (
-            <p role="alert" className="text-sm text-destructive">
-              {action.error}
-            </p>
-          )}
+          {action.error && <ErrorState description={action.error} />}
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={action.pending}>
               {action.pending ? "Saving…" : "Save badge"}

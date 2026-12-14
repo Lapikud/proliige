@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, inArray, isNotNull, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { ProofRepository, ProofWithContext } from "~/core/ports/proof";
 import { standingOf } from "~/domain/completionPolicy";
@@ -22,6 +22,8 @@ export function createProofRead(
   | "findForFeed"
   | "findWithContext"
   | "listPending"
+  | "countReviewRequests"
+  | "countPending"
   | "listReviewed"
   | "listForUser"
   | "listPhotos"
@@ -91,6 +93,25 @@ export function createProofRead(
         .orderBy(desc(proofs.submittedAt));
 
       return attachDetails(db, rows);
+    },
+
+    async countReviewRequests(reviewerId) {
+      const [row] = await db
+        .select({ value: count() })
+        .from(proofReviewRequests)
+        .innerJoin(proofs, eq(proofs.id, proofReviewRequests.proofId))
+        .where(and(eq(proofReviewRequests.reviewerId, reviewerId), eq(proofs.status, "pending")));
+
+      return row?.value ?? 0;
+    },
+
+    async countPending() {
+      const [row] = await db
+        .select({ value: count() })
+        .from(proofs)
+        .where(eq(proofs.status, "pending"));
+
+      return row?.value ?? 0;
     },
 
     async listReviewed(limit = 100, filters = {}) {

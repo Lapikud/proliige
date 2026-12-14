@@ -91,6 +91,7 @@ const noNotifications: NotificationPort = {
   unreadCount: () => Promise.resolve(0),
   markRead: () => Promise.resolve(),
   markAllRead: () => Promise.resolve(),
+  remove: () => Promise.resolve(),
   since: () => Promise.resolve([]),
   subscribe: () => () => undefined,
 };
@@ -319,7 +320,7 @@ async function recognize(
 ): Promise<PostRef> {
   at(daysAgo);
   await recognitionService.publish(reviewer, {
-    recipientId: recipient.id,
+    recipientIds: [recipient.id],
     description: input.description,
     descriptionMarkdown: input.markdown ?? false,
     points: input.points,

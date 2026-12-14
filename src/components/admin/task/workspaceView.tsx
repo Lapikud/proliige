@@ -20,14 +20,8 @@ import type { TaskGroup } from "./workspaceState";
 import type { RecognitionBadge } from "~/core/ports/recognition";
 import { RecognitionForm } from "../recognitionForm";
 import { BadgeManagementDialog } from "../badgeManagementDialog";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "../../ui/dialog";
-import { Popover, PopoverContent, PopoverTrigger } from "../../ui/popover";
+import { Dialog, DialogContent, DialogHeader } from "../../ui/dialog";
+import { MenuItem, Popover, PopoverContent, PopoverTrigger } from "../../ui/popover";
 
 interface Props {
   readonly categories: Array<CategoryView>;
@@ -98,9 +92,9 @@ export const TaskWorkspaceView: FC<Props> = ({
             <span className="hidden sm:inline">Archived ({archivedCount})</span>
           </Button>
         )}
-        <div className="relative flex rounded-xl shadow-hard has-[>button:first-child:active]:translate-x-0.5 has-[>button:first-child:active]:translate-y-0.5 has-[>button:first-child:active]:shadow-hard-sm motion-safe:transition-[transform,box-shadow] motion-safe:duration-150 motion-safe:ease-out">
+        <div className="flex rounded-xl shadow-card">
           <Button
-            className="h-11 min-h-11 rounded-r-none border-2 border-r-0 border-foreground shadow-none active:translate-x-0 active:translate-y-0 active:shadow-none max-sm:w-11 max-sm:px-0"
+            className="rounded-r-none shadow-none max-sm:w-11 max-sm:px-0"
             aria-label="New task"
             title="New task"
             onClick={() => {
@@ -115,7 +109,7 @@ export const TaskWorkspaceView: FC<Props> = ({
             <PopoverTrigger asChild>
               <Button
                 type="button"
-                className="h-11 min-h-11 rounded-l-none border-2 border-foreground px-3 shadow-none transition-transform duration-100 active:translate-x-0 active:translate-y-0 active:scale-95 active:shadow-none"
+                className="rounded-l-none border-l border-primary-foreground/20 px-3 shadow-none"
                 aria-label="More task actions"
                 title="More task actions"
               >
@@ -126,36 +120,33 @@ export const TaskWorkspaceView: FC<Props> = ({
               </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="min-w-56">
-              <button
-                type="button"
+              <MenuItem
                 onClick={() => {
                   setRecognitionMenuOpen(false);
                   onManageCategories();
                 }}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-bold hover:bg-muted"
+                className="flex items-center gap-2"
               >
                 <FolderTree aria-hidden /> Manage categories
-              </button>
-              <button
-                type="button"
+              </MenuItem>
+              <MenuItem
                 onClick={() => {
                   setRecognitionMenuOpen(false);
                   setRecognitionDialogOpen(true);
                 }}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-bold hover:bg-muted"
+                className="flex items-center gap-2"
               >
                 <Trophy aria-hidden /> Recognize a contribution
-              </button>
-              <button
-                type="button"
+              </MenuItem>
+              <MenuItem
                 onClick={() => {
                   setRecognitionMenuOpen(false);
                   setBadgeDialogOpen(true);
                 }}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-bold hover:bg-muted"
+                className="flex items-center gap-2"
               >
                 <Medal aria-hidden /> Manage badges
-              </button>
+              </MenuItem>
             </PopoverContent>
           </Popover>
         </div>
@@ -253,19 +244,11 @@ export const TaskWorkspaceView: FC<Props> = ({
 
       <Dialog open={recognitionDialogOpen} onOpenChange={setRecognitionDialogOpen}>
         <DialogContent className="max-h-[min(90dvh,850px)] max-w-2xl overflow-y-auto">
-          <header className="mb-4 flex items-start justify-between gap-4">
-            <div>
-              <DialogTitle className="text-xl font-black">Recognize a contribution</DialogTitle>
-              <DialogDescription className="mt-1">
-                Publish recognition and award points to an eligible member.
-              </DialogDescription>
-            </div>
-            <DialogClose asChild>
-              <Button type="button" size="sm" variant="ghost">
-                Close
-              </Button>
-            </DialogClose>
-          </header>
+          <DialogHeader
+            className="mb-4"
+            title="Recognize a contribution"
+            description="Publish recognition and award points to an eligible member."
+          />
           <RecognitionForm
             recipients={recipients}
             badges={badgeCatalog}

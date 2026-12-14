@@ -36,7 +36,7 @@ export const CategoryFilter: FC<Props> = ({ categories, current, keep = {} }) =>
 
   return (
     <nav aria-label="Filter by category">
-      <ul className="flex [scrollbar-width:none] list-none gap-2 overflow-x-auto p-0 pb-1">
+      <ul className="flex scroll-fade-right list-none gap-2 overflow-x-auto p-0 pr-6 pb-1">
         {options.map(({ id, name }) => {
           const active = id === current;
 
@@ -47,10 +47,10 @@ export const CategoryFilter: FC<Props> = ({ categories, current, keep = {} }) =>
                 scroll={false}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center rounded-full border-2 px-3.5 text-sm font-bold",
+                  "inline-flex min-h-11 items-center rounded-full border px-3.5 text-sm font-bold",
                   active
-                    ? "border-foreground bg-primary text-primary-foreground shadow-hard-sm"
-                    : "border-border bg-card text-muted-foreground hover:border-foreground hover:text-foreground",
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-muted-foreground hover:border-input hover:text-foreground",
                 )}
               >
                 {name}

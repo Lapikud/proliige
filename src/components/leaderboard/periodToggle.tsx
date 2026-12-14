@@ -43,7 +43,7 @@ export const PeriodToggle: FC<Props> = ({ current, keep = {} }) => (
           className={cn(
             "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-sm",
             current === period
-              ? "font-bold text-foreground"
+              ? "font-bold text-foreground underline decoration-primary decoration-2 underline-offset-8"
               : "text-muted-foreground hover:text-foreground",
           )}
         >

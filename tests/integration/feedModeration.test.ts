@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createCommentService } from "~/core/services/comment";
 import { createFeedService } from "~/core/services/feed";
@@ -9,6 +10,7 @@ import { createCommentRepository } from "~/infra/db/feed/comment";
 import { createLikeRepository } from "~/infra/db/feed/like";
 import { createFeedRepository } from "~/infra/db/feed/repo";
 import { createLeaderboardRepository } from "~/infra/db/points/repo";
+import { proofs as proofTable } from "~/infra/db/proof/model";
 import { createProofRepository } from "~/infra/db/proof/repo";
 import { createRecognitionRepository } from "~/infra/db/recognition/repo";
 import { createTaskRepository } from "~/infra/db/task/repo";
@@ -218,6 +220,61 @@ describe("unapproving a post", () => {
         reason: null,
       }),
     ).rejects.toThrow();
+  });
+});
+
+describe("undoing an approval", () => {
+  it("puts the proof back in the queue as if it was never approved", async () => {
+    const { proof, admin, bob } = await seed();
+
+    await proofService.undoApproval(admin, proof.id);
+
+    expect(await feedIds(bob)).toEqual([]);
+    const context = await proofs.findWithContext(proof.id);
+    expect(context?.proof.status).toBe("pending");
+    expect(context?.proof.reviewedAt).toBeNull();
+    expect(await points()).toBe(0);
+    expect(notifications.remove).toHaveBeenCalledWith({
+      recipientUserId: proof.userId,
+      proofId: proof.id,
+      type: "proof_approved",
+    });
+  });
+
+  it("can be approved again afterwards", async () => {
+    const { proof, admin } = await seed();
+
+    await proofService.undoApproval(admin, proof.id);
+    await proofService.approveProof(admin, proof.id);
+
+    expect(await points()).toBe(10);
+  });
+
+  it("is refused after 15 minutes", async () => {
+    const { proof, admin } = await seed();
+    await db
+      .update(proofTable)
+      .set({ reviewedAt: new Date(Date.now() - 16 * 60 * 1000) })
+      .where(eq(proofTable.id, proof.id));
+
+    await expect(proofService.undoApproval(admin, proof.id)).rejects.toThrow(/Unapprove/);
+    expect(await points()).toBe(10);
+  });
+
+  it("is refused once the proof was unapproved", async () => {
+    const { proof, admin } = await seed();
+    await proofService.unapproveProof(admin, {
+      proofId: proof.id,
+      reason: null,
+    });
+
+    await expect(proofService.undoApproval(admin, proof.id)).rejects.toThrow(/Unapprove/);
+  });
+
+  it("is for admins only", async () => {
+    const { proof, alice } = await seed();
+
+    await expect(proofService.undoApproval(alice, proof.id)).rejects.toThrow();
   });
 });
 

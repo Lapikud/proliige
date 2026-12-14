@@ -21,11 +21,12 @@ interface Props {
 export const OwnTaskForm: FC<Props> = ({ categories, reviewers }) => {
   const router = useRouter();
   const [proofRef] = useState(() => crypto.randomUUID());
+  const [uploading, setUploading] = useState(false);
   const { form, submit, pending } = useActionForm(ownTaskSchema, addOwnTaskAction, {
     defaultValues: {
       title: "",
       description: "",
-      categoryId: categories[0]?.id ?? "",
+      categoryId: "",
       points: 5,
       objectKeys: [],
       reviewerIds: [],
@@ -51,6 +52,9 @@ export const OwnTaskForm: FC<Props> = ({ categories, reviewers }) => {
         <Field name="categoryId" label="Category">
           {(control) => (
             <Select {...control}>
+              <option value="" disabled>
+                Choose a category
+              </option>
               {categories.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}
@@ -69,15 +73,29 @@ export const OwnTaskForm: FC<Props> = ({ categories, reviewers }) => {
         </Field>
       </div>
       <section className="flex flex-col gap-2">
-        <h3 className="text-sm font-bold">
+        <h2 className="text-sm font-bold">
           Photos <span className="font-normal text-muted-foreground">· optional</span>
-        </h3>
-        <PhotoPicker proofRef={proofRef} instructions={null} />
+        </h2>
+        <PhotoPicker
+          proofRef={proofRef}
+          instructions={null}
+          required={false}
+          onUploadingChange={setUploading}
+        />
       </section>
       {reviewers.length > 0 && <ReviewerPicker reviewers={reviewers} />}
       <FormError />
       <FormActions className="justify-end border-t border-border pt-4">
-        <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={pending}>
+        {uploading && (
+          <p className="text-sm text-muted-foreground">Waiting for photos to upload…</p>
+        )}
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full sm:w-auto"
+          disabled={uploading}
+          pending={pending}
+        >
           {pending ? "Sending…" : "Submit for review"}
         </Button>
       </FormActions>

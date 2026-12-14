@@ -5,7 +5,13 @@ import { toast } from "sonner";
 import { removeTaskAction } from "~/actions/task";
 import { useAction } from "~/lib/form";
 import { Button } from "../../ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../ui/dialog";
+import {
+  ConfirmDialog,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "../../ui/dialog";
 import { EmptyState } from "../../ui/feedback";
 import type { CategoryView, TaskView } from "./model";
 import { TaskForm } from "./taskForm";
@@ -23,10 +29,12 @@ interface Props {
 export const TaskEditorDialog: FC<Props> = ({ dialog, task, categories, onClose }) => {
   const dirty = useRef(false);
   const [pending, setPending] = useState(false);
+  const [confirming, setConfirming] = useState<"discard" | "remove" | null>(null);
   const remove = useAction(removeTaskAction, {
     onSuccess: () => {
       dirty.current = false;
       setPending(false);
+      setConfirming(null);
       onClose();
       toast.success("Task removed. Its proofs and history were retained.");
     },
@@ -38,8 +46,11 @@ export const TaskEditorDialog: FC<Props> = ({ dialog, task, categories, onClose 
 
   const close = () => {
     if (pending || remove.pending) return;
-    if (dirty.current && !window.confirm("Discard your unsaved task changes?")) return;
-    dirty.current = false;
+    if (dirty.current) {
+      setConfirming("discard");
+
+      return;
+    }
     onClose();
   };
   const saved = () => {
@@ -65,22 +76,6 @@ export const TaskEditorDialog: FC<Props> = ({ dialog, task, categories, onClose 
               Set the task details, points, category, and completion policy.
             </DialogDescription>
           </div>
-          {dialog?.kind === "edit" && task && !task.removed && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={pending || remove.pending}
-              onClick={() => {
-                const confirmed = window.confirm(
-                  "Remove this task? Editing or archiving may be enough. Its proofs will remain, pending proofs will close, and credited points will be reversed.",
-                );
-                if (confirmed) remove.run({ taskId: task.id });
-              }}
-            >
-              Remove task
-            </Button>
-          )}
           <Button
             type="button"
             size="sm"
@@ -109,7 +104,66 @@ export const TaskEditorDialog: FC<Props> = ({ dialog, task, categories, onClose 
               />
             )
           )}
+          {dialog?.kind === "edit" && task && !task.removed && (
+            <section
+              aria-labelledby="remove-task-heading"
+              className="m-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive-soft p-4 sm:mx-5"
+            >
+              <div className="flex min-w-0 flex-col gap-1">
+                <h3 id="remove-task-heading" className="text-sm font-bold text-destructive">
+                  Remove task
+                </h3>
+                <p className="text-sm text-foreground/80">
+                  Editing or archiving may be enough. Removing closes pending proofs and reverses
+                  credited points.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="danger"
+                disabled={pending || remove.pending}
+                onClick={() => {
+                  setConfirming("remove");
+                }}
+              >
+                Remove task…
+              </Button>
+            </section>
+          )}
         </div>
+        <ConfirmDialog
+          open={confirming === "discard"}
+          onOpenChange={(open) => {
+            if (!open) setConfirming(null);
+          }}
+          title="Discard changes?"
+          description="Your unsaved task changes will be lost."
+          confirmLabel="Discard"
+          pendingLabel="Discarding…"
+          pending={false}
+          onConfirm={() => {
+            dirty.current = false;
+            setConfirming(null);
+            onClose();
+          }}
+        />
+        {task && (
+          <ConfirmDialog
+            open={confirming === "remove"}
+            onOpenChange={(open) => {
+              if (!open) setConfirming(null);
+            }}
+            title={`Remove "${task.title}"?`}
+            description="Its proofs stay, pending proofs close, and credited points are reversed. This cannot be undone."
+            confirmLabel="Remove task"
+            pendingLabel="Removing…"
+            pending={remove.pending}
+            onConfirm={() => {
+              remove.run({ taskId: task.id });
+            }}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

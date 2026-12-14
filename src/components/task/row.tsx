@@ -50,15 +50,17 @@ export const TaskRow: FC<Props> = ({
       </span>
       <span className="flex flex-wrap items-center gap-1.5">
         {photoRequired && (
-          <Badge variant="brand" title="Photo required">
+          <Badge variant="brand">
             <Camera className="size-3.5" aria-hidden />
-            <span className="sr-only">Photo required</span>
+            Photo
+            <span className="sr-only"> required</span>
           </Badge>
         )}
         {textRequired && (
-          <Badge variant="brand" title="Written answer required">
+          <Badge variant="brand">
             <PenLine className="size-3.5" aria-hidden />
-            <span className="sr-only">Written answer required</span>
+            Text
+            <span className="sr-only"> required</span>
           </Badge>
         )}
         {status}

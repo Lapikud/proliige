@@ -3,23 +3,22 @@
 import { Bell } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FC, useEffect, useState } from "react";
+import { type FC, useEffect } from "react";
+import { toast } from "sonner";
+import { z } from "zod";
 import { showDesktopNotification } from "./desktop";
 
-interface Toast {
-  id: string;
-  title: string;
-  message: string;
-}
+const notificationFrame = z.object({
+  id: z.string(),
+  title: z.string(),
+  message: z.string(),
+});
 
 interface Props {
   unread: number;
 }
 
-const TOAST_MS = 6000;
-
 export const LiveBell: FC<Props> = ({ unread }) => {
-  const [toasts, setToasts] = useState<Array<Toast>>([]);
   const router = useRouter();
 
   useEffect(() => {
@@ -30,15 +29,23 @@ export const LiveBell: FC<Props> = ({ unread }) => {
     });
 
     source.addEventListener("notification", (event) => {
-      const toast = frameData(event) as Toast;
-      setToasts((current) => [...current, toast]);
-      showDesktopNotification(toast, () => {
+      if (!(event instanceof MessageEvent) || typeof event.data !== "string") return;
+      const parsed = notificationFrame.safeParse(JSON.parse(event.data));
+      if (!parsed.success) return;
+      const notification = parsed.data;
+      const open = () => {
         router.push("/notifications");
+      };
+      toast(notification.title, {
+        id: notification.id,
+        description: notification.message,
+        action: {
+          label: "Open",
+          onClick: open,
+        },
       });
+      showDesktopNotification(notification, open);
       router.refresh();
-      setTimeout(() => {
-        setToasts((current) => current.filter((t) => t.id !== toast.id));
-      }, TOAST_MS);
     });
 
     return () => {
@@ -49,38 +56,17 @@ export const LiveBell: FC<Props> = ({ unread }) => {
   const label = unread > 0 ? `Notifications, ${unread} unread` : "Notifications, none unread";
 
   return (
-    <>
-      <Link
-        href="/notifications"
-        aria-label={label}
-        className="relative inline-flex size-11 items-center justify-center rounded-xl text-white/85 hover:bg-white/10 hover:text-white"
-      >
-        <Bell aria-hidden="true" className="size-5" />
-        {unread > 0 && (
-          <span className="absolute top-1 right-1 inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-4 font-black text-primary-foreground">
-            {Math.min(unread, 99)}
-          </span>
-        )}
-      </Link>
-
-      <div
-        aria-live="polite"
-        className="pointer-events-none fixed right-4 bottom-24 z-50 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2 md:bottom-4"
-      >
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className="pointer-events-auto rounded-xl border-2 border-foreground bg-card px-4 py-3 shadow-hard"
-          >
-            <p className="text-sm font-bold text-foreground">{toast.title}</p>
-            <p className="text-sm text-muted-foreground">{toast.message}</p>
-          </div>
-        ))}
-      </div>
-    </>
+    <Link
+      href="/notifications"
+      aria-label={label}
+      className="relative inline-flex size-11 items-center justify-center rounded-xl text-white/85 hover:bg-white/10 hover:text-white"
+    >
+      <Bell aria-hidden="true" className="size-5" />
+      {unread > 0 && (
+        <span className="absolute top-1 right-1 inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-4 font-bold text-primary-foreground">
+          {Math.min(unread, 99)}
+        </span>
+      )}
+    </Link>
   );
 };
-
-function frameData(event: Event): unknown {
-  return JSON.parse((event as MessageEvent<string>).data);
-}

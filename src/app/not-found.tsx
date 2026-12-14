@@ -10,7 +10,7 @@ const NotFound: FC = () => (
     description="That page or item does not exist, or it has been removed."
   >
     <Button asChild variant="outline">
-      <Link href="/">Back to the leaderboard</Link>
+      <Link href="/">Back to the feed</Link>
     </Button>
   </StatusPage>
 );

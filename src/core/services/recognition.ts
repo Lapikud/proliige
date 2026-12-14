@@ -47,7 +47,13 @@ export function createRecognitionService({
       },
     ),
     publish: guard(userCanReviewProofs, async (reviewer, input: RecognitionInput) => {
-      if (input.recipientId === reviewer.id) {
+      if (input.recipientIds.length === 0) {
+        throw validation("Choose at least one pixel to recognize.");
+      }
+      if (new Set(input.recipientIds).size !== input.recipientIds.length) {
+        throw validation("Choose each pixel only once.");
+      }
+      if (input.recipientIds.includes(reviewer.id)) {
         throw validation("You cannot recognize yourself.");
       }
       if (!Number.isSafeInteger(input.points) || input.points <= 0) {
@@ -55,7 +61,8 @@ export function createRecognitionService({
       }
       validateContent(input);
       const recipients = await recognitions.listEligibleRecipients();
-      if (!recipients.some(({ id }) => id === input.recipientId)) {
+      const eligibleIds = new Set(recipients.map(({ id }) => id));
+      if (!input.recipientIds.every((id) => eligibleIds.has(id))) {
         throw conflict("That member is not eligible to receive recognition.");
       }
       await recognitions.publish({

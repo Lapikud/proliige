@@ -13,10 +13,16 @@ export interface NavItem {
   shortLabel?: string;
   icon: "feed" | "tasks" | "proofs" | "review" | "manage" | "profile" | "signIn";
   count?: number;
+  countLabel?: string;
+  quietCount?: boolean;
   only?: "desktop" | "mobile";
 }
 
-export function navItemsFor(user: User | null, reviewRequests = 0): Array<NavItem> {
+export function navItemsFor(
+  user: User | null,
+  reviewRequests = 0,
+  pendingProofs = 0,
+): Array<NavItem> {
   const items: Array<NavItem | false> = [
     {
       href: "/",
@@ -45,7 +51,9 @@ export function navItemsFor(user: User | null, reviewRequests = 0): Array<NavIte
       href: "/admin/review",
       label: "Review",
       icon: "review",
-      count: reviewRequests,
+      count: reviewRequests > 0 ? reviewRequests : pendingProofs,
+      countLabel: reviewRequests > 0 ? "requested from you" : "waiting for review",
+      quietCount: reviewRequests === 0,
     },
     userCanManageTasks(user) && {
       href: "/admin/tasks",

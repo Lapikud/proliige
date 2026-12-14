@@ -1,32 +1,51 @@
 "use client";
 
-import { Check, GitPullRequest, Pencil, X } from "lucide-react";
-import { type FC, useState } from "react";
+import { Check, GitPullRequest, Pencil, RotateCcw, X } from "lucide-react";
+import { type FC, type Ref, useImperativeHandle, useRef, useState } from "react";
 import { approveProofAction } from "~/actions/review";
 import type { ProofStatus } from "~/domain/proof";
 import type { Category } from "~/domain/task";
 import { useAction } from "~/lib/form";
-import { formatDateTime } from "~/lib/utils";
+import { formatDateTime, formatRelative } from "~/lib/utils";
 import { ProofStatusBadge } from "../proof/statusBadge";
 import { PhotoGallery } from "../proof/photoGallery";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardContent } from "../ui/card";
 import { ErrorState } from "../ui/feedback";
-import { Input, Label, Select, Textarea } from "../ui/formControls";
+import { Checkbox, Input, Label, Select, Textarea } from "../ui/formControls";
+import { ClampedText } from "../feed/clampedText";
 import { UserText } from "../ui/markdown";
 import type { PendingProofView } from "./model";
 import { RejectForm } from "./rejectForm";
+import { approvedToast } from "./undoApproval";
 import { ReviewerList } from "./reviewers";
 
 interface Props {
   proof: PendingProofView;
   categories: ReadonlyArray<Category>;
+  ref?: Ref<ReviewCardHandle>;
+  selected?: boolean;
+  onSelectedChange?: (selected: boolean) => void;
+  onReviewed?: () => void;
+}
+
+export interface ReviewCardHandle {
+  focus: () => void;
+  approve: () => void;
+  reject: () => void;
 }
 
 type Stage = "reviewing" | "rejecting" | Exclude<ProofStatus, "pending">;
 
-export const ReviewCard: FC<Props> = ({ proof, categories }) => {
+export const ReviewCard: FC<Props> = ({
+  proof,
+  categories,
+  ref,
+  selected,
+  onSelectedChange,
+  onReviewed,
+}) => {
   const [stage, setStage] = useState<Stage>("reviewing");
   const [editing, setEditing] = useState(false);
   const [edit, setEdit] = useState({
@@ -35,12 +54,44 @@ export const ReviewCard: FC<Props> = ({ proof, categories }) => {
     categoryId: proof.categoryId,
     points: proof.points,
   });
+  const original = {
+    title: proof.taskTitle,
+    description: proof.taskDescription,
+    categoryId: proof.categoryId,
+    points: proof.points,
+  };
   const { points } = edit;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [answerOpen, setAnswerOpen] = useState(false);
   const approve = useAction(approveProofAction, {
     onSuccess: () => {
+      onReviewed?.();
       setStage("approved");
+      approvedToast(`Approved "${edit.title}" for ${proof.userDisplayName}.`, [proof.proofId]);
     },
   });
+
+  const runApprove = () => {
+    approve.run(
+      proof.ownTask
+        ? {
+            proofId: proof.proofId,
+            edit,
+          }
+        : { proofId: proof.proofId },
+    );
+  };
+  const reviewing = stage === "reviewing" && !approve.pending;
+
+  useImperativeHandle(ref, () => ({
+    focus: () => headingRef.current?.focus(),
+    approve: () => {
+      if (reviewing) runApprove();
+    },
+    reject: () => {
+      if (reviewing) setStage("rejecting");
+    },
+  }));
 
   if (stage === "approved" || stage === "rejected") {
     return (
@@ -59,18 +110,32 @@ export const ReviewCard: FC<Props> = ({ proof, categories }) => {
     <Card className="overflow-hidden">
       <CardContent className="flex flex-col gap-4">
         <div className="flex items-start gap-3">
+          {onSelectedChange && (
+            <Checkbox
+              className="mt-1 shrink-0"
+              aria-label={`Select ${proof.taskTitle} by ${proof.userDisplayName}`}
+              checked={selected ?? false}
+              onChange={(event) => {
+                onSelectedChange(event.target.checked);
+              }}
+            />
+          )}
           <GitPullRequest aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-success" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <h3 className="text-base font-black text-foreground">{proof.taskTitle}</h3>
+            <h3 ref={headingRef} tabIndex={-1} className="text-base font-bold text-foreground">
+              {proof.taskTitle}
+            </h3>
             <p className="text-xs text-muted-foreground">
-              <span className="font-bold text-foreground">{proof.userDisplayName}</span>{" "}
-              {proof.ownTask ? "added their own task, suggests" : "wants"}{" "}
+              <span className="font-bold text-foreground">{proof.userDisplayName}</span> ·{" "}
+              {proof.ownTask && "Own task, suggests "}
               <span className="font-mono">{proof.points} pts</span> · {proof.categoryName} ·{" "}
-              <time dateTime={proof.submittedAt}>{formatDateTime(proof.submittedAt)}</time>
+              <time dateTime={proof.submittedAt} title={formatDateTime(proof.submittedAt)}>
+                {formatRelative(proof.submittedAt)}
+              </time>
             </p>
           </div>
           {proof.requestedFromMe && (
-            <Badge variant="pending" className="shrink-0 font-black">
+            <Badge variant="pending" className="shrink-0 font-bold">
               Review requested
             </Badge>
           )}
@@ -83,11 +148,19 @@ export const ReviewCard: FC<Props> = ({ proof, categories }) => {
         )}
 
         {proof.textAnswer && (
-          <UserText
-            text={proof.textAnswer}
-            markdown={proof.textMarkdown}
-            className="rounded-xl border border-border bg-muted px-4 py-3 text-sm leading-relaxed"
-          />
+          <div className="rounded-xl border border-border bg-muted px-4 py-3 text-sm leading-relaxed">
+            {answerOpen ? (
+              <UserText text={proof.textAnswer} markdown={proof.textMarkdown} />
+            ) : (
+              <ClampedText
+                text={proof.textAnswer}
+                markdown={proof.textMarkdown}
+                onMore={() => {
+                  setAnswerOpen(true);
+                }}
+              />
+            )}
+          </div>
         )}
 
         <PhotoGallery
@@ -104,6 +177,7 @@ export const ReviewCard: FC<Props> = ({ proof, categories }) => {
           <RejectForm
             proofId={proof.proofId}
             onRejected={() => {
+              onReviewed?.();
               setStage("rejected");
             }}
             onCancel={() => {
@@ -181,11 +255,26 @@ export const ReviewCard: FC<Props> = ({ proof, categories }) => {
                     });
                   }}
                 />
-                {!editing && (
+                {editing ? (
                   <Button
                     variant="ghost"
                     size="sm"
                     className="ml-auto"
+                    disabled={approve.pending}
+                    onClick={() => {
+                      setEdit(original);
+                      setEditing(false);
+                    }}
+                  >
+                    <RotateCcw aria-hidden="true" />
+                    Reset
+                  </Button>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="ml-auto"
+                    disabled={approve.pending}
                     onClick={() => {
                       setEditing(true);
                     }}
@@ -197,26 +286,14 @@ export const ReviewCard: FC<Props> = ({ proof, categories }) => {
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <Button
-                size="lg"
-                disabled={approve.pending}
-                onClick={() => {
-                  approve.run(
-                    proof.ownTask
-                      ? {
-                          proofId: proof.proofId,
-                          edit,
-                        }
-                      : { proofId: proof.proofId },
-                  );
-                }}
-              >
+              <Button size="lg" pending={approve.pending} onClick={runApprove}>
                 <Check aria-hidden="true" />
                 {approve.pending ? "Approving…" : "Approve"}
               </Button>
               <Button
                 size="lg"
                 variant="outline"
+                disabled={approve.pending}
                 onClick={() => {
                   setStage("rejecting");
                 }}

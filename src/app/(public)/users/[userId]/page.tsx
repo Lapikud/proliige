@@ -12,12 +12,20 @@ import { ExclusionControl } from "~/components/profile/exclusionControl";
 import { type PointsBar, PointsChart } from "~/components/profile/pointsChart";
 import { UserPicker } from "~/components/profile/userPicker";
 import { UserAvatar } from "~/components/ui/avatar";
-import { Card, CardContent } from "~/components/ui/card";
+import { Button } from "~/components/ui/button";
+import { Card, CardContent, CardTitle } from "~/components/ui/card";
 import { Page } from "~/components/ui/page";
 import { pointsConfig } from "~/config/points";
 import { env } from "~/env.config";
 import type { LeaderboardRow } from "~/domain/points";
-import { feedService, leaderboardService, recognitionService, userService } from "~/infra";
+import { userCanSubmitProof } from "~/domain/rules";
+import {
+  feedService,
+  leaderboardService,
+  proofService,
+  recognitionService,
+  userService,
+} from "~/infra";
 import { getUser } from "~/lib/user";
 import { formatDate } from "~/lib/utils";
 
@@ -70,6 +78,17 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
   const rank = ranking.findIndex((row) => row.user.id === userId) + 1;
   const standing = ranking[rank - 1];
   const isOwnProfile = viewer?.id === profile.id;
+  const onPath = isOwnProfile && userCanSubmitProof(viewer);
+  const showsPoints = !profile.excluded && !(isOwnProfile && !userCanSubmitProof(viewer));
+  const waiting = onPath
+    ? (await proofService.listMyProofs(viewer)).filter((entry) => entry.proof.status === "pending")
+    : [];
+  const waitingPoints = waiting.reduce((sum, entry) => sum + entry.taskPoints, 0);
+  const waitingReviewers = [
+    ...new Set(
+      waiting.flatMap((entry) => entry.requestedReviewers.map((reviewer) => reviewer.displayName)),
+    ),
+  ];
   const crowned = rank === 1 && (standing?.totalPoints ?? 0) > 0;
   const points = standing?.totalPoints ?? 0;
   const ipaUrl = new URL(`https://${env.FREEIPA_SERVER}`);
@@ -86,7 +105,9 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
     <Page
       title={profile.displayName}
       description={
-        profile.excluded ? "Not on the public leaderboard" : `Standing on ${formatDate(new Date())}`
+        profile.excluded
+          ? "Not on the public leaderboard"
+          : `Points as of ${formatDate(new Date())}`
       }
       actions={
         <div className="flex items-center gap-2">
@@ -95,7 +116,7 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
           )}
           <UserAvatar
             name={profile.displayName}
-            className="size-14 text-lg ring-2 ring-foreground"
+            className="size-14 text-lg ring-2 ring-border"
             crowned={crowned}
           />
         </div>
@@ -106,27 +127,27 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
           {badges.length > 0 && (
             <Card>
               <CardContent className="flex flex-col gap-3">
-                <h2 className="text-base font-black">Badges</h2>
+                <CardTitle>Badges</CardTitle>
                 <EarnedBadges badges={badges} />
               </CardContent>
             </Card>
           )}
-          {!profile.excluded && (
+          {showsPoints && (
             <dl className="grid grid-cols-3 gap-3">
               <Stat label="Rank" highlight>
                 {rank > 0 ? `#${String(rank)}` : "-"}
                 <span className="text-xs font-normal"> of {ranking.length}</span>
               </Stat>
               <Stat label="Points">{points}</Stat>
-              <Stat label="Tasks done">{standing?.approvedProofs ?? 0}</Stat>
+              <Stat label="Approved proofs">{standing?.approvedProofs ?? 0}</Stat>
             </dl>
           )}
 
-          {!profile.excluded && (
+          {showsPoints && (
             <Card>
-              <CardContent className="flex flex-col gap-2">
+              <CardContent className="flex flex-col gap-3">
                 <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="text-base font-black">Goal</h2>
+                  <CardTitle>{onPath ? "Your path to member" : "Goal"}</CardTitle>
                   <span className="font-mono text-sm tabular-nums">
                     {points} / {pointsConfig.goal}
                   </span>
@@ -137,28 +158,47 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
                   aria-valuemin={0}
                   aria-valuemax={pointsConfig.goal}
                   aria-valuenow={Math.min(points, pointsConfig.goal)}
-                  className="h-3 overflow-hidden rounded-full bg-muted"
+                  className="flex h-3 overflow-hidden rounded-full bg-muted"
                 >
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{
-                      width: `${String(Math.min(100, (points / pointsConfig.goal) * 100))}%`,
-                    }}
-                  />
+                  <div className="h-full bg-primary" style={{ width: goalShare(points) }} />
+                  {waitingPoints > 0 && (
+                    <div
+                      className="h-full bg-primary/35"
+                      style={{
+                        width: goalShare(Math.min(waitingPoints, pointsConfig.goal - points)),
+                      }}
+                    />
+                  )}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {points >= pointsConfig.goal
                     ? "Goal reached."
                     : `${String(pointsConfig.goal - points)} points to go.`}
+                  {waiting.length > 0 &&
+                    ` ${String(waiting.length)} ${waiting.length === 1 ? "proof is" : "proofs are"} waiting for review, worth ${String(waitingPoints)} points${
+                      waitingReviewers.length > 0 ? `, with ${waitingReviewers.join(", ")}.` : "."
+                    }`}
                 </p>
+                {onPath && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild size="sm">
+                      <Link href="/tasks">Find a task</Link>
+                    </Button>
+                    {waiting.length > 0 && (
+                      <Button asChild size="sm" variant="ghost">
+                        <Link href="/proofs">See my proofs</Link>
+                      </Button>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
           )}
 
-          {!profile.excluded && (
+          {showsPoints && (
             <Card>
               <CardContent className="flex flex-col gap-4">
-                <h2 className="text-base font-black">Points compared to others</h2>
+                <CardTitle>Points compared to others</CardTitle>
                 <PointsChart bars={chartBars(ranking, profile.displayName, userId)} />
               </CardContent>
             </Card>
@@ -175,14 +215,14 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
           )}
           <Card>
             <CardContent className="flex flex-col gap-2">
-              <h2 className="text-base font-black">History</h2>
+              <CardTitle>History</CardTitle>
               <CompletedTasks entries={completed.entries} />
             </CardContent>
           </Card>
           {isOwnProfile && (
             <Card>
               <CardContent className="flex flex-col items-start gap-4">
-                <h2 className="text-base font-black">Settings</h2>
+                <CardTitle>Settings</CardTitle>
                 <section className="w-full">
                   <h3 className="mb-2 text-sm font-bold">Notifications</h3>
                   <DesktopNotifications vapidPublicKey={env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null} />
@@ -193,10 +233,10 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
                   rel="noreferrer"
                   className="inline-flex items-center gap-2 text-sm font-bold text-foreground underline underline-offset-4"
                 >
-                  FreeIPA server
+                  Manage your account (FreeIPA)
                   <ExternalLink aria-hidden="true" className="size-4" />
                 </Link>
-                <SignOutButton variant="danger" />
+                <SignOutButton variant="outline" />
               </CardContent>
             </Card>
           )}
@@ -206,6 +246,10 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
   );
 };
 
+function goalShare(value: number): string {
+  return `${String(Math.max(0, Math.min(100, (value / pointsConfig.goal) * 100)))}%`;
+}
+
 const Stat: FC<{
   label: string;
   highlight?: boolean;
@@ -214,12 +258,12 @@ const Stat: FC<{
   <div
     className={
       highlight
-        ? "flex flex-col gap-1 rounded-2xl border-2 border-foreground bg-primary p-3 shadow-hard"
+        ? "flex flex-col gap-1 rounded-2xl border border-brand-ink/20 bg-brand-soft p-3 shadow-card"
         : "flex flex-col gap-1 rounded-2xl border border-border bg-card p-3 shadow-card"
     }
   >
     <dt className="text-xs font-bold">{label}</dt>
-    <dd className="font-mono text-2xl tabular-nums">{children}</dd>
+    <dd className="font-mono text-xl tabular-nums sm:text-2xl">{children}</dd>
   </div>
 );
 

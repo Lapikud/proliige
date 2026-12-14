@@ -81,7 +81,7 @@ export function createRecognitionRepository(
     },
 
     async publish({
-      recipientId,
+      recipientIds,
       reviewerId,
       description,
       descriptionMarkdown = false,
@@ -91,38 +91,50 @@ export function createRecognitionRepository(
       now,
     }) {
       await db.transaction(async (tx) => {
-        const [recipient] = await tx
+        const selectedBadges = await badgeLabels(tx, badgeIds);
+        if (recipientIds.length === 0) return;
+
+        const recipients = await tx
           .select({ id: users.id })
           .from(users)
-          .where(and(eq(users.id, recipientId), eligible))
-          .for("share")
-          .limit(1);
-        if (!recipient) throw conflict("That member is not eligible to receive recognition.");
+          .where(and(inArray(users.id, [...recipientIds]), eligible))
+          .orderBy(users.id)
+          .for("share");
+        if (recipients.length !== new Set(recipientIds).size) {
+          throw conflict("That member is not eligible to receive recognition.");
+        }
 
-        const selectedBadges = await badgeLabels(tx, badgeIds);
-
-        const [recognition] = await tx
+        const inserted = await tx
           .insert(recognitions)
-          .values({
-            recipientId,
-            reviewerId,
-            description,
-            descriptionMarkdown,
-            points,
-            badges: selectedBadges,
-            links: [...links],
-            createdAt: now,
-          })
-          .returning({ id: recognitions.id });
-        if (!recognition) throw new Error("Recognition insert returned no row.");
+          .values(
+            recipientIds.map((recipientId) => ({
+              recipientId,
+              reviewerId,
+              description,
+              descriptionMarkdown,
+              points,
+              badges: selectedBadges,
+              links: [...links],
+              createdAt: now,
+            })),
+          )
+          .returning({
+            id: recognitions.id,
+            recipientId: recognitions.recipientId,
+          });
+        if (inserted.length !== recipientIds.length) {
+          throw new Error("Recognition insert returned fewer rows than expected.");
+        }
 
-        await tx.insert(pointsLedger).values({
-          userId: recipientId,
-          recognitionId: recognition.id,
-          points,
-          awardedAt: now,
-          createdAt: now,
-        });
+        await tx.insert(pointsLedger).values(
+          inserted.map(({ id, recipientId }) => ({
+            userId: recipientId,
+            recognitionId: id,
+            points,
+            awardedAt: now,
+            createdAt: now,
+          })),
+        );
       });
     },
 

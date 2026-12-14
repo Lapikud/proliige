@@ -1,4 +1,4 @@
-import type { NewNotification, Notification } from "~/domain/notification";
+import type { NewNotification, Notification, NotificationType } from "~/domain/notification";
 import type { PublicUserView } from "~/domain/user";
 
 export interface NotificationPort {
@@ -10,6 +10,11 @@ export interface NotificationPort {
   unreadCount(userId: string): Promise<number>;
   markRead(userId: string, notificationId: string): Promise<void>;
   markAllRead(userId: string): Promise<void>;
+  remove(input: {
+    recipientUserId: string;
+    proofId: string;
+    type: NotificationType;
+  }): Promise<void>;
 
   since(userId: string, notificationId: string): Promise<Array<Notification>>;
 

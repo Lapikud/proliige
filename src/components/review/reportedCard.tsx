@@ -2,9 +2,11 @@
 
 import { Flag } from "lucide-react";
 import { type FC, useState } from "react";
+import { toast } from "sonner";
 import { dismissReportsAction, setProofHiddenAction } from "~/actions/review";
 import { useAction } from "~/lib/form";
-import { formatDateTime } from "~/lib/utils";
+import { undoToast } from "~/lib/undoToast";
+import { formatDateTime, formatRelative } from "~/lib/utils";
 import { PhotoGallery } from "../proof/photoGallery";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -26,9 +28,23 @@ export const ReportedCard: FC<Props> = ({ proof }) => {
       setOutcome("Reports dismissed. The post stays on the feed.");
     },
   });
-  const hide = useAction(setProofHiddenAction, {
-    onSuccess: () => {
+  const visibility = useAction(setProofHiddenAction, {
+    onSuccess: (_data, { hidden }) => {
+      if (!hidden) {
+        setOutcome("Back on the feed.");
+
+        return;
+      }
       setOutcome("Removed from the feed. The points stay.");
+      undoToast(
+        `Removed "${proof.taskTitle}" from the feed.`,
+        () =>
+          setProofHiddenAction({
+            proofId: proof.proofId,
+            hidden: false,
+          }),
+        "Back on the feed.",
+      );
     },
   });
 
@@ -42,7 +58,8 @@ export const ReportedCard: FC<Props> = ({ proof }) => {
     );
   }
 
-  const error = dismiss.error ?? hide.error;
+  const error = dismiss.error ?? visibility.error;
+  const busy = dismiss.pending || visibility.pending;
 
   return (
     <Card className="overflow-hidden">
@@ -50,7 +67,7 @@ export const ReportedCard: FC<Props> = ({ proof }) => {
         <div className="flex items-start gap-3">
           <Flag aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-destructive" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <h3 className="text-base font-black text-foreground">{proof.taskTitle}</h3>
+            <h3 className="text-base font-bold text-foreground">{proof.taskTitle}</h3>
             <p className="text-xs text-muted-foreground">
               <span className="font-bold text-foreground">{proof.userDisplayName}</span> ·{" "}
               <span className="font-mono">{proof.points} pts</span> · {proof.categoryName}
@@ -67,8 +84,12 @@ export const ReportedCard: FC<Props> = ({ proof }) => {
           {proof.reports.map((report) => (
             <li key={report.reporterId} className="text-sm">
               <span className="font-bold">{report.reporterName}</span>{" "}
-              <time dateTime={report.createdAt} className="text-xs text-muted-foreground">
-                {formatDateTime(report.createdAt)}
+              <time
+                dateTime={report.createdAt}
+                title={formatDateTime(report.createdAt)}
+                className="text-xs text-muted-foreground"
+              >
+                {formatRelative(report.createdAt)}
               </time>
               <p className="break-words whitespace-pre-wrap">{report.reason}</p>
             </li>
@@ -95,32 +116,33 @@ export const ReportedCard: FC<Props> = ({ proof }) => {
           <Button
             variant="subtle"
             size="sm"
-            disabled={dismiss.pending}
+            disabled={busy}
+            pending={dismiss.pending}
             onClick={() => {
               dismiss.run({ proofId: proof.proofId });
             }}
           >
             {dismiss.pending ? "Dismissing…" : "Dismiss"}
           </Button>
-          {!proof.hidden && (
-            <Button
-              variant="subtle"
-              size="sm"
-              disabled={hide.pending}
-              onClick={() => {
-                hide.run({
-                  proofId: proof.proofId,
-                  hidden: true,
-                });
-              }}
-            >
-              {hide.pending ? "Removing…" : "Remove from feed"}
-            </Button>
-          )}
+          <Button
+            variant="subtle"
+            size="sm"
+            disabled={busy}
+            pending={visibility.pending}
+            onClick={() => {
+              visibility.run({
+                proofId: proof.proofId,
+                hidden: !proof.hidden,
+              });
+            }}
+          >
+            {proof.hidden ? "Show in feed again" : "Remove from feed"}
+          </Button>
           <Button
             variant="ghost"
             size="sm"
             className="ml-auto text-destructive"
+            disabled={busy}
             onClick={() => {
               setUnapproving(true);
             }}
@@ -138,6 +160,7 @@ export const ReportedCard: FC<Props> = ({ proof }) => {
         onDone={() => {
           setUnapproving(false);
           setOutcome("Unapproved. The points were taken back.");
+          toast.success(`Unapproved "${proof.taskTitle}". The points were taken back.`);
         }}
       />
     </Card>

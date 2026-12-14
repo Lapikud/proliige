@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { FC } from "react";
 import type { ProofWithContext } from "~/core/ports/proof";
-import { formatDateTime } from "~/lib/utils";
+import { formatDateTime, formatRelative } from "~/lib/utils";
 import { PhotoGallery } from "./photoGallery";
 import { Badge } from "../ui/badge";
 
@@ -21,7 +21,7 @@ export const MyProofRow: FC<Props> = ({
     reviewedByName,
   },
 }) => {
-  let review = "any admin can review it";
+  let review = "any reviewer can review it";
   if (reviewedByName !== null) review = `reviewed by ${reviewedByName}`;
   else if (requestedReviewers.length > 0) {
     review = `waiting on ${requestedReviewers.map((reviewer) => reviewer.displayName).join(", ")}`;
@@ -43,8 +43,11 @@ export const MyProofRow: FC<Props> = ({
           )}
           <p className="text-sm text-muted-foreground">
             {categoryName} · submitted{" "}
-            <time dateTime={proof.submittedAt.toISOString()}>
-              {formatDateTime(proof.submittedAt)}
+            <time
+              dateTime={proof.submittedAt.toISOString()}
+              title={formatDateTime(proof.submittedAt)}
+            >
+              {formatRelative(proof.submittedAt)}
             </time>{" "}
             · {review}
           </p>
@@ -54,10 +57,27 @@ export const MyProofRow: FC<Props> = ({
         </Badge>
       </div>
 
-      {proof.status === "rejected" && proof.rejectionReason && (
-        <p className="rounded-xl bg-destructive-soft px-3 py-2 text-sm text-destructive">
-          {proof.rejectionReason}
-        </p>
+      {proof.status === "rejected" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-destructive-soft px-3 py-2 text-sm text-foreground/85">
+          <p className="min-w-0 whitespace-pre-wrap">
+            {proof.rejectionReason ?? "The reviewer left no reason."}
+          </p>
+          {ownTask ? (
+            <Link
+              href="/tasks/new"
+              className="font-semibold text-foreground underline underline-offset-4"
+            >
+              Add it again as an own task
+            </Link>
+          ) : (
+            <Link
+              href={`/tasks/${proof.taskId}`}
+              className="font-semibold text-foreground underline underline-offset-4"
+            >
+              Submit again
+            </Link>
+          )}
+        </div>
       )}
 
       <PhotoGallery

@@ -14,9 +14,26 @@ export const approveSchema = z.object({
     .optional(),
 });
 
+export const approveManySchema = z.object({
+  proofIds: z
+    .array(z.uuid())
+    .min(1, "Choose at least one proof.")
+    .max(100, "Approve at most 100 proofs at once.")
+    .refine((ids) => new Set(ids).size === ids.length, "Choose each proof only once."),
+});
+
+const reasonSchema = z.string().trim().max(300, "Keep the reason under 300 characters.");
+
 export const rejectSchema = z.object({
   proofId: z.string().min(1),
-  reason: z.string().trim().max(300, "Keep the reason under 300 characters."),
+  reason: reasonSchema.min(1, "Tell the pixel what to fix."),
+});
+
+export const undoApprovalSchema = z.object({
+  proofIds: z
+    .array(z.uuid())
+    .min(1, "Choose at least one proof.")
+    .max(100, "Undo at most 100 approvals at once."),
 });
 
 export const setProofHiddenSchema = z.object({
@@ -24,7 +41,10 @@ export const setProofHiddenSchema = z.object({
   hidden: z.boolean(),
 });
 
-export const unapproveSchema = rejectSchema;
+export const unapproveSchema = z.object({
+  proofId: z.string().min(1),
+  reason: reasonSchema,
+});
 
 export const dismissReportsSchema = z.object({ proofId: z.uuid() });
 

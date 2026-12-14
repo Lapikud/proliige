@@ -8,7 +8,7 @@ interface StateProps {
 }
 
 export const EmptyState: FC<StateProps> = ({ title, description, children }) => (
-  <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-card/70 px-6 py-12 text-center">
+  <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card/70 px-6 py-12 text-center">
     <p className="text-sm font-bold text-foreground">{title}</p>
     {description && <p className="max-w-prose text-sm text-muted-foreground">{description}</p>}
     {children}

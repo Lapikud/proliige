@@ -37,7 +37,7 @@ describe("contribution recognition", () => {
       imageUrl: "https://example.org/community-builder.png",
     });
     await service.publish(admin, {
-      recipientId: alice.id,
+      recipientIds: [alice.id],
       description: "Organized the community meetup and welcomed new members.",
       points: 12,
       badgeIds: [badge.id],
@@ -97,6 +97,41 @@ describe("contribution recognition", () => {
     });
   });
 
+  it("recognizes several pixels at once, all or nothing", async () => {
+    const { admin, alice, bob, outsider } = await seedUsers(users);
+    await service.publish(admin, {
+      recipientIds: [alice.id, bob.id],
+      description: "Helped run the event.",
+      points: 10,
+      badgeIds: [],
+      links: [],
+    });
+
+    const awarded = await db.select().from(pointsLedger);
+    expect(awarded.map(({ userId }) => userId).sort()).toEqual([alice.id, bob.id].sort());
+    expect(awarded.every(({ points }) => points === 10)).toBe(true);
+
+    await expect(
+      service.publish(admin, {
+        recipientIds: [alice.id, outsider.id],
+        description: "Includes someone not eligible.",
+        points: 5,
+        badgeIds: [],
+        links: [],
+      }),
+    ).rejects.toThrow();
+    await expect(
+      service.publish(admin, {
+        recipientIds: [alice.id, alice.id],
+        description: "Duplicate pixel.",
+        points: 5,
+        badgeIds: [],
+        links: [],
+      }),
+    ).rejects.toThrow("Choose each pixel only once.");
+    expect(await db.select().from(pointsLedger)).toHaveLength(2);
+  });
+
   it("shows every earned badge once on the profile and on each of the member's posts", async () => {
     const { admin, alice } = await seedUsers(users);
     const badge = await service.createBadge(admin, {
@@ -105,7 +140,7 @@ describe("contribution recognition", () => {
     });
     for (const badgeIds of [[badge.id], [badge.id], []]) {
       await service.publish(admin, {
-        recipientId: alice.id,
+        recipientIds: [alice.id],
         description: "Helped out.",
         points: 1,
         badgeIds,
@@ -135,7 +170,7 @@ describe("contribution recognition", () => {
   it("lets members like and comment on a recognition and notifies the recipient", async () => {
     const { admin, alice, bob } = await seedUsers(users);
     await service.publish(admin, {
-      recipientId: alice.id,
+      recipientIds: [alice.id],
       description: "Ran the workshop.",
       points: 2,
       badgeIds: [],
@@ -206,7 +241,7 @@ describe("contribution recognition", () => {
       slug: "general",
     });
     await service.publish(admin, {
-      recipientId: alice.id,
+      recipientIds: [alice.id],
       description: "Fixed the **projector**.",
       descriptionMarkdown: true,
       points: 3,
@@ -236,7 +271,7 @@ describe("contribution recognition", () => {
     const { admin, alice } = await seedUsers(users);
     await expect(
       service.publish(admin, {
-        recipientId: admin.id,
+        recipientIds: [admin.id],
         description: "Self recognition",
         points: 5,
         badgeIds: [],
@@ -245,7 +280,7 @@ describe("contribution recognition", () => {
     ).rejects.toThrow("You cannot recognize yourself.");
     await expect(
       service.publish(admin, {
-        recipientId: alice.id,
+        recipientIds: [alice.id],
         description: "Unsafe link",
         points: 5,
         badgeIds: [],
@@ -271,7 +306,7 @@ describe("contribution recognition", () => {
     expect(eligible.map(({ id }) => id)).not.toContain(outsider.id);
     await expect(
       service.publish(admin, {
-        recipientId: outsider.id,
+        recipientIds: [outsider.id],
         description: "Not a member",
         points: 1,
         badgeIds: [],

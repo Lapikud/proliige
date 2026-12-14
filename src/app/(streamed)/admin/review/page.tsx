@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { FC } from "react";
-import { ReviewCard } from "~/components/review/card";
+import { ReviewQueue } from "~/components/review/queue";
 import { ReviewFilters } from "~/components/review/filters";
 import { ReviewFilterPopover } from "~/components/review/filterPopover";
 import type { PendingProofView, ReportedProofView } from "~/components/review/model";
@@ -17,6 +17,7 @@ import type { User } from "~/domain/user";
 import { requireUser } from "~/lib/user";
 import { readReviewQuery, reviewHref } from "~/lib/reviewFilters";
 import { cn } from "~/lib/utils";
+import styles from "./reviewLayout.module.css";
 
 export const metadata: Metadata = { title: "Reviews" };
 
@@ -77,12 +78,14 @@ const toReportedView = ({
   })),
 });
 
+const HISTORY_LIMIT = 25;
+
 const ReviewPage: FC<PageProps<"/admin/review">> = async ({ searchParams }) => {
   const user = await requireUser(userCanReviewProofs);
   const { filters, view } = readReviewQuery(await searchParams);
   const [pending, history, reported, categories] = await Promise.all([
     proofService.listPendingProofs(user, filters),
-    proofService.listReviewedProofs(user, 25, filters),
+    proofService.listReviewedProofs(user, HISTORY_LIMIT, filters),
     proofService.listReportedProofs(user, filters),
     categoryService.listCategories(user),
   ]);
@@ -119,7 +122,12 @@ const ReviewPage: FC<PageProps<"/admin/review">> = async ({ searchParams }) => {
         </ReviewFilterPopover>
       }
     >
-      <div className="grid grid-cols-1 gap-6 lg:-mx-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)]">
+      <div
+        className={cn(
+          styles.columns,
+          "grid grid-cols-1 gap-6 lg:-mx-3 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)]",
+        )}
+      >
         <section aria-labelledby="pending-heading" className="flex flex-col gap-3 lg:min-h-0">
           <h2 id="pending-heading" className="sr-only">
             Pending proofs
@@ -148,7 +156,7 @@ const ReviewPage: FC<PageProps<"/admin/review">> = async ({ searchParams }) => {
           </nav>
 
           {showReported ? (
-            <div tabIndex={0} className={scrollArea}>
+            <div tabIndex={0} role="region" aria-label="Reported posts" className={scrollArea}>
               {reportedViews.length === 0 && (
                 <EmptyState
                   title={hasFilters ? "No matching reported posts" : "No reported posts"}
@@ -168,32 +176,35 @@ const ReviewPage: FC<PageProps<"/admin/review">> = async ({ searchParams }) => {
               </ul>
             </div>
           ) : (
-            <div tabIndex={0} className={scrollArea}>
+            <ReviewQueue
+              key={activeView}
+              proofs={shown}
+              categories={categories}
+              className={scrollArea}
+            >
               {shown.length === 0 && (
                 <EmptyState
                   title={hasFilters ? "No matching proofs" : emptyQueueTitle}
                   description={hasFilters ? filteredDescription : emptyQueueDescription}
                 />
               )}
-              <ul className="flex list-none flex-col gap-3 p-0">
-                {shown.map((item) => (
-                  <li key={item.proofId}>
-                    <ReviewCard proof={item} categories={categories} />
-                  </li>
-                ))}
-              </ul>
-            </div>
+            </ReviewQueue>
           )}
         </section>
 
         <section aria-labelledby="history-heading" className="flex flex-col gap-3 lg:min-h-0">
           <h2
             id="history-heading"
-            className="flex min-h-11 items-center border-b border-border text-xl font-black lg:mx-3"
+            className="flex min-h-11 items-center justify-between gap-2 border-b border-border text-lg font-bold lg:mx-3"
           >
             Recently reviewed
+            {history.length >= HISTORY_LIMIT && (
+              <span className="text-xs font-normal text-muted-foreground">
+                Last {HISTORY_LIMIT}
+              </span>
+            )}
           </h2>
-          <div tabIndex={0} className={scrollArea}>
+          <div tabIndex={0} role="region" aria-labelledby="history-heading" className={scrollArea}>
             {history.length === 0 && (
               <EmptyState
                 title={hasFilters ? "No matching reviewed proofs" : "No reviewed proofs"}
@@ -256,10 +267,10 @@ const QueueTab: FC<QueueTabProps> = ({ href, active, count, children }) => (
     scroll={false}
     aria-current={active ? "page" : undefined}
     className={cn(
-      "inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm whitespace-nowrap",
+      "inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-bold whitespace-nowrap",
       active
-        ? "border-primary font-black text-foreground"
-        : "border-transparent font-bold text-muted-foreground hover:text-foreground",
+        ? "border-primary text-foreground"
+        : "border-transparent text-muted-foreground hover:text-foreground",
     )}
   >
     {children}

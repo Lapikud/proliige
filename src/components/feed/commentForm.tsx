@@ -54,8 +54,8 @@ export const CommentForm: FC<Props> = ({ proofId, onPosted, compact = false }) =
           {(!compact || body.trim().length > feedConfig.maxCommentLength * 0.8) &&
             `${body.trim().length}/${feedConfig.maxCommentLength}`}
         </span>
-        <Button type="submit" size="sm" disabled={pending || (compact && !body.trim())}>
-          Post comment
+        <Button type="submit" size="sm" disabled={compact && !body.trim()} pending={pending}>
+          {pending ? "Posting…" : "Post comment"}
         </Button>
       </FormActions>
     </Form>

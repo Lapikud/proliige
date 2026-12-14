@@ -47,6 +47,16 @@ describe("navItemsFor", () => {
   it("shows the reviewer the number of reviews requested from them", () => {
     expect(navItemsFor(admin, 3).find((item) => item.href === "/admin/review")?.count).toBe(3);
   });
+
+  it("falls back to a quiet count of every waiting proof when nothing is requested", () => {
+    const review = navItemsFor(admin, 0, 5).find((item) => item.href === "/admin/review");
+
+    expect(review?.count).toBe(5);
+    expect(review?.quietCount).toBe(true);
+    expect(navItemsFor(admin, 2, 5).find((item) => item.href === "/admin/review")?.quietCount).toBe(
+      false,
+    );
+  });
 });
 
 describe("startPageFor", () => {

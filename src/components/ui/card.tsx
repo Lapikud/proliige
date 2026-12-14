@@ -14,3 +14,7 @@ export const Card: FC<ComponentProps<"div">> = ({ className, ...props }) => (
 export const CardContent: FC<ComponentProps<"div">> = ({ className, ...props }) => (
   <div className={cn("p-4 sm:p-5", className)} {...props} />
 );
+
+export const CardTitle: FC<ComponentProps<"h2">> = ({ className, ...props }) => (
+  <h2 className={cn("text-base font-bold", className)} {...props} />
+);
