@@ -70,7 +70,7 @@ export const ReportedCard: FC<Props> = ({ proof }) => {
             <h3 className="text-base font-bold text-foreground">{proof.taskTitle}</h3>
             <p className="text-xs text-muted-foreground">
               <span className="font-bold text-foreground">{proof.userDisplayName}</span> ·{" "}
-              <span className="font-mono">{proof.points} points</span> · {proof.categoryName}
+              <span className="font-mono">{proof.points} pts</span> · {proof.categoryName}
             </p>
           </div>
           {proof.hidden && (

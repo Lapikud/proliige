@@ -13,7 +13,7 @@ export const ArchiveTaskButton: FC<{ readonly task: TaskView }> = ({ task }) => 
   const archive = useAction(archiveTaskAction, {
     onSuccess: (_data, { archived }) => {
       if (!archived) {
-        toast.success(`Unarchived "${task.title}".`);
+        toast.success(`Reactivated "${task.title}".`);
 
         return;
       }
@@ -24,14 +24,14 @@ export const ArchiveTaskButton: FC<{ readonly task: TaskView }> = ({ task }) => 
             taskId: task.id,
             archived: false,
           }),
-        `Unarchived "${task.title}".`,
+        `Reactivated "${task.title}".`,
       );
     },
     onError: (message) => {
       toast.error(message);
     },
   });
-  const label = `${task.archived ? "Unarchive" : "Archive"} ${task.title}`;
+  const label = `${task.archived ? "Reactivate" : "Archive"} ${task.title}`;
   const Icon = task.archived ? ArchiveRestore : Archive;
 
   return (

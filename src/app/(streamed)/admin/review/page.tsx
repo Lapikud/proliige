@@ -97,8 +97,8 @@ const ReviewPage: FC<PageProps<"/admin/review">> = async ({ searchParams }) => {
   const hasFilters = filterCount > 0;
   const emptyQueueTitle = showAll ? "Nothing to review" : "No review requests";
   const emptyQueueDescription = showAll
-    ? "New proofs will appear here as pixels submit them."
-    : "When a pixel asks you to review a proof, it shows up here.";
+    ? "New proofs will appear here as members submit them."
+    : "When a member asks you to review a proof, it shows up here.";
   const filteredDescription = "Try changing the filters or use Reset to show all results.";
   const reportedViews = reported.map(toReportedView);
   const shown = showAll ? views : requested;
