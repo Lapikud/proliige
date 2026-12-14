@@ -92,19 +92,22 @@ export function createRecognitionRepository(
     }) {
       await db.transaction(async (tx) => {
         const selectedBadges = await badgeLabels(tx, badgeIds);
+        if (recipientIds.length === 0) return;
 
-        for (const recipientId of recipientIds) {
-          const [recipient] = await tx
-            .select({ id: users.id })
-            .from(users)
-            .where(and(eq(users.id, recipientId), eligible))
-            .for("share")
-            .limit(1);
-          if (!recipient) throw conflict("That member is not eligible to receive recognition.");
+        const recipients = await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(and(inArray(users.id, [...recipientIds]), eligible))
+          .orderBy(users.id)
+          .for("share");
+        if (recipients.length !== new Set(recipientIds).size) {
+          throw conflict("That member is not eligible to receive recognition.");
+        }
 
-          const [recognition] = await tx
-            .insert(recognitions)
-            .values({
+        const inserted = await tx
+          .insert(recognitions)
+          .values(
+            recipientIds.map((recipientId) => ({
               recipientId,
               reviewerId,
               description,
@@ -113,18 +116,25 @@ export function createRecognitionRepository(
               badges: selectedBadges,
               links: [...links],
               createdAt: now,
-            })
-            .returning({ id: recognitions.id });
-          if (!recognition) throw new Error("Recognition insert returned no row.");
+            })),
+          )
+          .returning({
+            id: recognitions.id,
+            recipientId: recognitions.recipientId,
+          });
+        if (inserted.length !== recipientIds.length) {
+          throw new Error("Recognition insert returned fewer rows than expected.");
+        }
 
-          await tx.insert(pointsLedger).values({
+        await tx.insert(pointsLedger).values(
+          inserted.map(({ id, recipientId }) => ({
             userId: recipientId,
-            recognitionId: recognition.id,
+            recognitionId: id,
             points,
             awardedAt: now,
             createdAt: now,
-          });
-        }
+          })),
+        );
       });
     },
 
