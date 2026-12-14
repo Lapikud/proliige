@@ -114,7 +114,8 @@ const CategoryRow: FC<CategoryRowProps> = ({
         <div className="min-w-0 flex-1">
           <p className="font-medium text-foreground">{category.name}</p>
           <p className="text-xs text-muted-foreground">
-            {category.slug} · {taskCount} total {taskCount === 1 ? "task" : "tasks"} (archived / included)
+            {category.slug} · {taskCount} total {taskCount === 1 ? "task" : "tasks"} (archived
+            included)
           </p>
           {taskCount > 0 && (
             <p className="mt-1 text-xs text-muted-foreground">
