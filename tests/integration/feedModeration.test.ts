@@ -26,6 +26,11 @@ const feed = createFeedService({ feed: createFeedRepository(db) });
 const notifications = fakeNotificationPort();
 const recognitions = createRecognitionRepository(db, ["members", "pixels"]);
 const clock = { now: () => new Date() };
+const photos = createPhotoService({
+  storage: createMemoryObjectStorage(),
+  proofs,
+});
+const admins = { listAdmins: () => Promise.resolve([people.admin]) };
 const likes = createLikeService({
   likes: createLikeRepository(db),
   proofs,
@@ -43,13 +48,10 @@ let people: Awaited<ReturnType<typeof seedUsers>>;
 const proofService = createProofService({
   proofs,
   tasks,
-  photos: createPhotoService({
-    storage: createMemoryObjectStorage(),
-    proofs,
-  }),
+  photos,
   notifications,
-  admins: { listAdmins: () => Promise.resolve([people.admin]) },
-  clock: { now: () => new Date() },
+  admins,
+  clock,
 });
 
 afterAll(async () => {
@@ -271,6 +273,46 @@ describe("reporting a post", () => {
       }),
     ).rejects.toThrow(/not on the feed/);
   });
+
+  it.each(["hide", "unapprove"] as const)(
+    "does not create a report when an admin %ss the post after the visibility read",
+    async (moderation) => {
+      const { proof, admin, bob } = await seed();
+      notifications.publishMany.mockClear();
+      const staleReadService = createProofService({
+        proofs: {
+          ...proofs,
+          findWithContext: async (id) => {
+            const context = await proofs.findWithContext(id);
+            if (moderation === "hide") {
+              await proofService.setProofHidden(admin, id, true);
+            } else {
+              await proofService.unapproveProof(admin, {
+                proofId: id,
+                reason: null,
+              });
+            }
+
+            return context;
+          },
+        },
+        tasks,
+        photos,
+        notifications,
+        admins,
+        clock,
+      });
+
+      await expect(
+        staleReadService.reportProof(bob, {
+          proofId: proof.id,
+          reason: "Not real",
+        }),
+      ).rejects.toThrow(/not on the feed/);
+      expect(await proofService.listReportedProofs(admin)).toEqual([]);
+      expect(notifications.publishMany).not.toHaveBeenCalled();
+    },
+  );
 
   it("needs a signed-in user", async () => {
     const { proof } = await seed();

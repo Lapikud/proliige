@@ -25,11 +25,13 @@ export function route<Context>(handler: (request: Request, context: Context) => 
         headers,
       });
     } catch (error) {
-      logger.error("route.unhandled_error", error, {
-        method: request.method,
-        path: new URL(request.url).pathname,
-        requestId,
-      });
+      if (!isDomainError(error)) {
+        logger.error("route.unhandled_error", error, {
+          method: request.method,
+          path: new URL(request.url).pathname,
+          requestId,
+        });
+      }
       const response = errorResponse(error);
       response.headers.set("x-request-id", requestId);
 

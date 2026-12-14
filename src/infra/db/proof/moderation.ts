@@ -1,6 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import type { ProofRepository } from "~/core/ports/proof";
 import { conflict, notFound } from "~/domain/errors";
+import { isOnFeed } from "~/domain/proof";
 import type { Database } from "../client";
 import { pointsLedger } from "../points/model";
 import { tasks } from "../task/model";
@@ -116,18 +117,46 @@ export function createProofModeration(db: Database): Moderation {
     },
 
     async report({ proofId, reporterId, reason, now }) {
-      const inserted = await db
-        .insert(proofReports)
-        .values({
-          proofId,
-          reporterId,
-          reason,
-          createdAt: now,
-        })
-        .onConflictDoNothing()
-        .returning({ id: proofReports.id });
+      return db.transaction(async (tx) => {
+        const [ref] = await tx
+          .select({ taskId: proofs.taskId })
+          .from(proofs)
+          .where(eq(proofs.id, proofId))
+          .limit(1);
+        if (ref === undefined) throw notFound("That post is not on the feed.");
 
-      return { created: inserted.length > 0 };
+        const [task] = await tx
+          .select({ showOnFeed: tasks.showOnFeed })
+          .from(tasks)
+          .where(eq(tasks.id, ref.taskId))
+          .for("update")
+          .limit(1);
+        const [proof] = await tx
+          .select({
+            status: proofs.status,
+            hiddenAt: proofs.hiddenAt,
+          })
+          .from(proofs)
+          .where(eq(proofs.id, proofId))
+          .for("update")
+          .limit(1);
+        if (task === undefined || proof === undefined || !isOnFeed(proof, task)) {
+          throw notFound("That post is not on the feed.");
+        }
+
+        const inserted = await tx
+          .insert(proofReports)
+          .values({
+            proofId,
+            reporterId,
+            reason,
+            createdAt: now,
+          })
+          .onConflictDoNothing()
+          .returning({ id: proofReports.id });
+
+        return { created: inserted.length > 0 };
+      });
     },
 
     async dismissReports({ proofId, resolvedBy, now }) {
