@@ -121,6 +121,39 @@ function services(storage: ReturnType<typeof createMemoryObjectStorage>) {
 }
 
 describe("photos validation", () => {
+  it("checks selected photos concurrently and keeps their order", async () => {
+    const storage = storageWith({
+      first: JPEG,
+      second: JPEG,
+    });
+    const stat = storage.stat.bind(storage);
+    const started: Array<string> = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    storage.stat = async (objectKey) => {
+      started.push(objectKey);
+      await gate;
+
+      return stat(objectKey);
+    };
+    const photos = createPhotoService({
+      storage,
+      proofs,
+    });
+    const checking = photos.verifyPhotos(["first", "second"]);
+
+    try {
+      await vi.waitFor(() => {
+        expect(started).toEqual(["first", "second"]);
+      });
+    } finally {
+      release();
+    }
+    expect((await checking).map(({ objectKey }) => objectKey)).toEqual(["first", "second"]);
+  });
+
   it("accepts a real JPEG and records the sniffed content type", async () => {
     const { photoTask, alice } = await seed();
     const key = `photos/${alice.id}/draft/photo.jpg`;

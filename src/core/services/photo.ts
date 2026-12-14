@@ -48,23 +48,38 @@ export function createPhotoService(deps: PhotoServiceDeps) {
     ),
 
     async verifyPhotos(objectKeys: ReadonlyArray<string>): Promise<Array<PhotoRef>> {
+      const checked = await Promise.all(
+        objectKeys.map(async (objectKey) => {
+          const info = await deps.storage.stat(objectKey);
+          if (info === null) {
+            return {
+              objectKey,
+              missing: true as const,
+            };
+          }
+
+          const leading = await deps.storage.readLeadingBytes(objectKey, SNIFF_LENGTH);
+
+          return {
+            objectKey,
+            info,
+            result: validatePhotoBytes(leading, info.sizeBytes),
+          };
+        }),
+      );
       const refs: Array<PhotoRef> = [];
-      for (const objectKey of objectKeys) {
-        const info = await deps.storage.stat(objectKey);
-        if (info === null) {
+      for (const item of checked) {
+        if ("missing" in item) {
           throw validation("An uploaded photo could not be found. Try again.");
         }
-        const leading = await deps.storage.readLeadingBytes(objectKey, SNIFF_LENGTH);
-        const result = validatePhotoBytes(leading, info.sizeBytes);
-        if (!result.ok) {
-          await deps.storage.remove(objectKey).catch(() => undefined);
-          throw validation(describePhotoFailure(result.failure));
+        if (!item.result.ok) {
+          await deps.storage.remove(item.objectKey).catch(() => undefined);
+          throw validation(describePhotoFailure(item.result.failure));
         }
         refs.push({
-          objectKey,
-
-          contentType: result.contentType,
-          sizeBytes: info.sizeBytes,
+          objectKey: item.objectKey,
+          contentType: item.result.contentType,
+          sizeBytes: item.info.sizeBytes,
         });
       }
 
