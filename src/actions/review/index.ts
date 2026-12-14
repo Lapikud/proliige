@@ -1,7 +1,9 @@
 "use server";
 
 import { proofService } from "~/infra";
+import { isDomainError } from "~/domain/errors";
 import { action } from "~/lib/action";
+import { logger } from "~/lib/logging/server";
 import {
   approveManySchema,
   approveSchema,
@@ -24,11 +26,29 @@ export const approveProofAction = action(
 export const approveProofsAction = action(
   approveManySchema,
   async (user, { proofIds }) => {
+    const approvedIds: Array<string> = [];
+    const failedIds: Array<string> = [];
     for (const proofId of proofIds) {
-      await proofService.approveProof(user, proofId);
+      try {
+        const result = await proofService.approveProof(user, proofId);
+        if (result.alreadyReviewed) failedIds.push(proofId);
+        else approvedIds.push(proofId);
+      } catch (error) {
+        failedIds.push(proofId);
+        if (!isDomainError(error)) {
+          logger.error("review.bulk_approval_failed", error, {
+            proofId,
+            operation: "approve",
+          });
+        }
+      }
     }
 
-    return proofIds.length;
+    return {
+      approvedIds,
+      // Failed proofs stay selected in the queue for another attempt.
+      failedIds,
+    };
   },
   { revalidate },
 );

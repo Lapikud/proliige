@@ -37,9 +37,12 @@ export const ReviewQueue: FC<Props> = ({ proofs, categories, className, children
     (proof) => proof.ownTask && selected.includes(proof.proofId),
   );
   const approveMany = useAction(approveProofsAction, {
-    onSuccess: (approved) => {
-      setSelectedIds([]);
-      toast.success(`Approved ${proofCount(approved)}.`);
+    onSuccess: ({ approvedIds, failedIds }) => {
+      setSelectedIds(failedIds);
+      if (approvedIds.length > 0) toast.success(`Approved ${proofCount(approvedIds.length)}.`);
+      if (failedIds.length > 0) {
+        toast.error(`${proofCount(failedIds.length)} could not be approved. Refresh and retry.`);
+      }
     },
   });
 
