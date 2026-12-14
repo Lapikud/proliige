@@ -75,7 +75,7 @@ export const Button: FC<Props> = ({
           variant,
           size,
         }),
-        pending && "[&>svg:not([data-spinner])]:hidden",
+        { "button-pending": pending },
         className,
       )}
       disabled={Boolean(disabled) || pending}
