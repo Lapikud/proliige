@@ -21,7 +21,7 @@ export const TaskToolbar: FC<TaskToolbarProps> = ({
 }) => (
   <section
     aria-label={label}
-    className="sticky top-[calc(4.375rem+env(safe-area-inset-top))] z-30 -mx-1 flex items-center gap-2 border-b border-border bg-background px-1 py-3 md:top-[calc(var(--nav-h)+env(safe-area-inset-top))]"
+    className="sticky-below-header sticky z-30 -mx-1 flex items-center gap-2 border-b border-border bg-background px-1 py-3"
   >
     <label htmlFor="task-search" className="sr-only">
       Search tasks

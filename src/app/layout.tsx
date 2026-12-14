@@ -49,7 +49,7 @@ const RootLayout: FC<LayoutProps<"/">> = ({ children }) => (
     <Navbar />
     <main
       id="main"
-      className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-10 md:pb-10"
+      className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-mobile-tab-clearance sm:px-6 sm:pt-10 md:pb-10"
     >
       {children}
     </main>

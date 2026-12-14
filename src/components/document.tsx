@@ -32,7 +32,7 @@ export const Document: FC<Props> = ({ children }) => (
       {children}
       <Toaster
         position="bottom-right"
-        mobileOffset={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}
+        mobileOffset={{ bottom: "var(--mobile-toast-bottom)" }}
         closeButton
         richColors
       />

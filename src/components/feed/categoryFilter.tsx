@@ -36,7 +36,7 @@ export const CategoryFilter: FC<Props> = ({ categories, current, keep = {} }) =>
 
   return (
     <nav aria-label="Filter by category">
-      <ul className="flex [scrollbar-width:none] list-none gap-2 overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] p-0 pr-6 pb-1">
+      <ul className="flex scroll-fade-right list-none gap-2 overflow-x-auto p-0 pr-6 pb-1">
         {options.map(({ id, name }) => {
           const active = id === current;
 

@@ -6,6 +6,12 @@
 
 :root {
   --nav-h: 76px;
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --mobile-tab-clearance: calc(6rem + var(--safe-area-bottom));
+  --mobile-toast-bottom: calc(5.5rem + var(--safe-area-bottom));
+  --mobile-header-bottom: calc(4.375rem + var(--safe-area-top));
+  --desktop-header-bottom: calc(var(--nav-h) + var(--safe-area-top));
   --radius: 0.75rem;
 
   /* #f4f0ea */
@@ -142,6 +148,29 @@
 @utility button-pending {
   & > svg:not([data-spinner]) {
     display: none;
+  }
+}
+
+@utility pb-mobile-tab-clearance {
+  padding-bottom: var(--mobile-tab-clearance);
+}
+
+@utility pt-safe-area-top {
+  padding-top: var(--safe-area-top);
+}
+
+@utility scroll-fade-right {
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, black calc(100% - 1.5rem), transparent);
+}
+
+.sticky-below-header {
+  top: var(--mobile-header-bottom);
+}
+
+@media (min-width: 48rem) {
+  .sticky-below-header {
+    top: var(--desktop-header-bottom);
   }
 }
 

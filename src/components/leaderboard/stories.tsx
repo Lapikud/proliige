@@ -24,7 +24,7 @@ export const LeaderboardStories: FC<Props> = ({ rows, currentUserId, leaderId, p
         {period === "month" ? "No points yet this month." : "No points yet."}
       </p>
     ) : (
-      <ol className="flex [scrollbar-width:none] list-none gap-2 overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] p-0 pt-3 pr-6 pb-1 pl-1">
+      <ol className="flex scroll-fade-right list-none gap-2 overflow-x-auto p-0 pt-3 pr-6 pb-1 pl-1">
         {rows.map((row, index) => {
           const mine = row.user.id === currentUserId;
 
