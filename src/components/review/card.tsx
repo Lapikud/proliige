@@ -101,7 +101,7 @@ export const ReviewCard: FC<Props> = ({ proof, categories }) => {
             <p className="text-xs text-muted-foreground">
               <span className="font-bold text-foreground">{proof.userDisplayName}</span> ·{" "}
               {proof.ownTask && "Own task, suggests "}
-              <span className="font-mono">{proof.points} points</span> · {proof.categoryName} ·{" "}
+              <span className="font-mono">{proof.points} pts</span> · {proof.categoryName} ·{" "}
               <time dateTime={proof.submittedAt}>{formatDateTime(proof.submittedAt)}</time>
             </p>
           </div>

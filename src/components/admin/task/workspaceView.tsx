@@ -247,7 +247,7 @@ export const TaskWorkspaceView: FC<Props> = ({
           <DialogHeader
             className="mb-4"
             title="Recognize a contribution"
-            description="Publish recognition and award points to an eligible pixel."
+            description="Publish recognition and award points to an eligible member."
           />
           <RecognitionForm
             recipients={recipients}
