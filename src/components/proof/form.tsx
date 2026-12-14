@@ -112,7 +112,7 @@ export const ProofForm: FC<Props> = ({
           disabled={blocker !== null}
           pending={pending}
         >
-          {pending ? "Submitting…" : `Submit for ${String(points)} points`}
+          {pending ? "Submitting…" : `Submit for ${points} pts`}
         </Button>
       </FormActions>
     </Form>

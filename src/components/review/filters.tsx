@@ -45,7 +45,7 @@ export function ReviewFilters({ categories, filters, view }: Readonly<Props>) {
           </FilterSelect>
         </div>
         <div className="flex min-w-0 flex-col gap-2">
-          <Label htmlFor="review-policy">Completion policy</Label>
+          <Label htmlFor="review-policy">Completion rule</Label>
           <FilterSelect id="review-policy" name="policy" defaultValue={filters.policy ?? ""}>
             <option value="">All rules</option>
             {taskPolicies.map((policy) => (
@@ -63,8 +63,8 @@ export function ReviewFilters({ categories, filters, view }: Readonly<Props>) {
             defaultValue={filters.ownTask === undefined ? "" : origin}
           >
             <option value="">All tasks</option>
-            <option value="catalog">Catalog task</option>
-            <option value="own">Own task</option>
+            <option value="catalog">Task list</option>
+            <option value="own">Member-created</option>
           </FilterSelect>
         </div>
         <div className="flex items-center justify-end gap-2 border-t border-border pt-4">

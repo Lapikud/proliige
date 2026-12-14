@@ -34,7 +34,7 @@ export const ProofPanel: FC<Props> = ({ status, unavailable, ...form }) => {
           label: "See my proofs",
         }}
       >
-        You will be notified either way. See who is reviewing it in My proofs.
+        You will be notified either way. My proofs shows who is reviewing it.
       </StatePanel>
     );
   }
@@ -42,7 +42,7 @@ export const ProofPanel: FC<Props> = ({ status, unavailable, ...form }) => {
     return (
       <StatePanel
         icon={<Check aria-hidden />}
-        title={`Done, +${String(form.points)} points`}
+        title={`Done, +${form.points} pts`}
         className="bg-success-soft"
         action={{
           href: "/tasks",
