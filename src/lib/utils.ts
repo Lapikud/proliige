@@ -9,11 +9,11 @@ export function cn(...inputs: Array<ClassValue>) {
 }
 
 export function formatDateTime(value: Date | string): string {
-  return format(new TZDate(toDate(value), "Europe/Tallinn"), "d MMM yyyy, HH:mm", { locale: enGB });
+  return format(new TZDate(toDate(value), "Europe/Tallinn"), "d. MMM yyyy HH:mm", { locale: enGB });
 }
 
 export function formatDate(value: Date | string): string {
-  return format(new TZDate(toDate(value), "Europe/Tallinn"), "d MMM yyyy", { locale: enGB });
+  return format(new TZDate(toDate(value), "Europe/Tallinn"), "d. MMM yyyy", { locale: enGB });
 }
 
 const relativeLocale: Locale = {

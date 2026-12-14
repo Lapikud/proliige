@@ -233,7 +233,7 @@ const UserPage: FC<PageProps<"/users/[userId]">> = async ({ params }) => {
                   rel="noreferrer"
                   className="inline-flex items-center gap-2 text-sm font-bold text-foreground underline underline-offset-4"
                 >
-                  Manage your Lapikud account
+                  Manage your account (FreeIPA)
                   <ExternalLink aria-hidden="true" className="size-4" />
                 </Link>
                 <SignOutButton variant="outline" />
