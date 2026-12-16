@@ -3,10 +3,10 @@ import type { FC } from "react";
 import type { LeaderboardRow } from "~/domain/points";
 import { cn } from "~/lib/utils";
 import { type LeaderboardPeriod, PeriodToggle } from "./periodToggle";
-import { UserAvatar } from "../ui/avatar";
-import { Card } from "../ui/card";
+import { UserAvatar } from "~/components/ui/avatar";
+import { Card } from "~/components/ui/card";
 
-interface Props {
+export interface LeaderboardProps {
   rows: ReadonlyArray<LeaderboardRow>;
   currentUserId: string | null;
   leaderId: string | null;
@@ -14,7 +14,13 @@ interface Props {
   keep?: Record<string, string>;
 }
 
-export const LeaderboardPanel: FC<Props> = ({ rows, currentUserId, leaderId, period, keep }) => (
+export const LeaderboardPanel: FC<LeaderboardProps> = ({
+  rows,
+  currentUserId,
+  leaderId,
+  period,
+  keep,
+}) => (
   <Card className="overflow-hidden">
     <h2 className="border-b border-border px-4 py-3 font-heading text-sm font-bold tracking-wide uppercase">
       Leaderboard
@@ -36,7 +42,7 @@ export const LeaderboardPanel: FC<Props> = ({ rows, currentUserId, leaderId, per
               <Link
                 href={`/users/${row.user.id}`}
                 className={cn(
-                  "flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-muted",
+                  "flex items-center gap-3 rounded-xl px-2 py-2 hover:text-brand-ink",
                   mine && "bg-brand-soft",
                 )}
               >

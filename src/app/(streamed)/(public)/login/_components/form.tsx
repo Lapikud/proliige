@@ -4,9 +4,9 @@ import type { FC } from "react";
 import { loginAction } from "~/actions/auth";
 import { loginSchema } from "~/actions/auth/schema";
 import { useActionForm } from "~/lib/form";
-import { Button } from "../ui/button";
-import { Field, Form, FormError } from "../ui/form";
-import { Input } from "../ui/formControls";
+import { Button } from "~/components/ui/button";
+import { Field, Form, FormError } from "~/components/ui/form";
+import { Input } from "~/components/ui/formControls";
 
 export const LoginForm: FC = () => {
   const { form, submit, pending } = useActionForm(loginSchema, loginAction, {
