@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Notification } from "~/domain/notification";
 import { notificationService } from "~/infra";
 import { route } from "~/lib/http";
@@ -10,10 +11,12 @@ const HEARTBEAT_MS = 25_000;
 export const GET = route(async (request) => {
   const user = await getUser();
   const unreadCount = await notificationService.countUnreadNotifications(user);
-  const lastEventId = request.headers.get("Last-Event-ID");
+  const lastEventId = z.uuid().safeParse(request.headers.get("Last-Event-ID")).data;
+
   const missed = lastEventId
     ? await notificationService.listMissedNotifications(user, lastEventId)
     : [];
+
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream<Uint8Array>({
@@ -24,31 +27,43 @@ export const GET = route(async (request) => {
         if (!open) {
           return;
         }
+
         try {
           controller.enqueue(encoder.encode(text));
         } catch {
           open = false;
         }
       };
+
       const send = (notification: Notification) => {
         write(frame("notification", toPayload(notification), notification.id));
       };
 
       write("retry: 3000\n\n");
       write(frame("ready", { unreadCount }));
-      missed.forEach(send);
+
+      for (const notification of missed) {
+        send(notification);
+      }
 
       const unsubscribe = await notificationService.subscribeToNotifications(user, send);
+
       const heartbeat = setInterval(() => {
         write(": heartbeat\n\n");
       }, HEARTBEAT_MS);
 
-      request.signal.addEventListener("abort", () => {
+      const stop = () => {
         open = false;
         clearInterval(heartbeat);
         unsubscribe();
         controller.close();
-      });
+      };
+
+      if (request.signal.aborted) {
+        stop();
+      } else {
+        request.signal.addEventListener("abort", stop, { once: true });
+      }
     },
   });
 
