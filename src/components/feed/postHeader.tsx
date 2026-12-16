@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { FC, ReactNode } from "react";
-import { cn, formatRelative } from "~/lib/utils";
+import { cn } from "~/lib/utils";
 import { EarnedBadges } from "../badges/earnedBadges";
 import { UserAvatar } from "../ui/avatar";
 import { Badge } from "../ui/badge";
-import type { FeedEntryView } from "./model";
+import type { FeedEntryView } from "~/lib/feedView";
+import { Time } from "../ui/time";
 
 interface Props {
   entry: FeedEntryView;
@@ -35,7 +36,7 @@ export const PostHeader: FC<Props> = ({ entry, subtitle, className, children }) 
       <span className="truncate text-xs text-muted-foreground">
         {subtitle ?? (
           <>
-            <time dateTime={entry.approvedAt}>{formatRelative(entry.approvedAt)}</time>
+            <Time value={entry.approvedAt} />
             {" · "}
             {entry.categoryName}
           </>
@@ -43,13 +44,12 @@ export const PostHeader: FC<Props> = ({ entry, subtitle, className, children }) 
       </span>
     </div>
     {entry.taskRemoved && <Badge variant="neutral">Removed task</Badge>}
-    {entry.pointsReversed ? (
-      <Badge variant="neutral">Points reversed</Badge>
-    ) : entry.points > 0 ? (
+    {entry.pointsReversed && <Badge variant="neutral">Points reversed</Badge>}
+    {!entry.pointsReversed && entry.points > 0 && (
       <Badge variant="points" className="tabular-nums">
         +{entry.points}
       </Badge>
-    ) : null}
+    )}
     {children}
   </header>
 );

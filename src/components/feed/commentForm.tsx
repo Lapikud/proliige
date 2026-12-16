@@ -10,7 +10,7 @@ import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { Field, Form, FormActions, FormError } from "../ui/form";
 import { Textarea } from "../ui/formControls";
-import type { CommentView } from "./model";
+import type { CommentView } from "~/lib/feedView";
 
 interface Props {
   proofId: string;
@@ -23,6 +23,7 @@ export const CommentForm: FC<Props> = ({ proofId, onPosted, compact = false }) =
     proofId,
     body: "",
   };
+
   const { form, submit, pending } = useActionForm(commentSchema, addCommentAction, {
     defaultValues,
     onSuccess: (comment) => {
@@ -30,6 +31,7 @@ export const CommentForm: FC<Props> = ({ proofId, onPosted, compact = false }) =
       form.reset(defaultValues);
     },
   });
+
   const body = useWatch({
     control: form.control,
     name: "body",
@@ -54,8 +56,8 @@ export const CommentForm: FC<Props> = ({ proofId, onPosted, compact = false }) =
           {(!compact || body.trim().length > feedConfig.maxCommentLength * 0.8) &&
             `${body.trim().length}/${feedConfig.maxCommentLength}`}
         </span>
-        <Button type="submit" size="sm" disabled={pending || (compact && !body.trim())}>
-          Post comment
+        <Button type="submit" size="sm" disabled={compact && !body.trim()} pending={pending}>
+          {pending ? "Posting…" : "Post comment"}
         </Button>
       </FormActions>
     </Form>

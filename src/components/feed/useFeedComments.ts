@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { commentsResponseSchema, type CommentView } from "./model";
+import { commentsResponseSchema, type CommentView } from "~/lib/feedView";
 
 type LoadStatus = "idle" | "loading" | "loaded" | "error";
 
@@ -9,7 +9,6 @@ export function useFeedComments(proofId: string, initialCount: number) {
   const [open, setOpen] = useState(false);
   const [comments, setComments] = useState<Array<CommentView>>([]);
   const [status, setStatus] = useState<LoadStatus>("idle");
-  // The ref changes immediately, so repeated clicks cannot start duplicate requests.
   const statusRef = useRef<LoadStatus>("idle");
 
   const load = async () => {
@@ -22,11 +21,13 @@ export function useFeedComments(proofId: string, initialCount: number) {
 
     try {
       const response = await fetch(`/api/feed/${proofId}/comments`, { cache: "no-store" });
+
       if (!response.ok) {
         throw new Error("Could not load comments.");
       }
 
       const result = commentsResponseSchema.parse(await response.json());
+
       setComments(result.comments);
       statusRef.current = "loaded";
       setStatus("loaded");
@@ -38,6 +39,7 @@ export function useFeedComments(proofId: string, initialCount: number) {
 
   const toggle = () => {
     setOpen((current) => !current);
+
     if (!open) {
       void load();
     }
@@ -66,11 +68,11 @@ export function useFeedComments(proofId: string, initialCount: number) {
     open,
     comments,
     status,
-    count:
-      status === "loaded" ? comments.filter((comment) => !comment.deleted).length : initialCount,
     toggle,
-    retry: load,
     onPosted,
     onDeleted,
+    count:
+      status === "loaded" ? comments.filter((comment) => !comment.deleted).length : initialCount,
+    retry: load,
   };
 }

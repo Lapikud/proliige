@@ -2,11 +2,12 @@
 
 import { Trash2 } from "lucide-react";
 import { useRef, type FC } from "react";
-import { cn, formatRelative } from "~/lib/utils";
+import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { DeleteCommentDialog } from "./deleteCommentDialog";
-import type { CommentView } from "./model";
+import type { CommentView } from "~/lib/feedView";
 import { useDeleteComment } from "./useDeleteComment";
+import { Time } from "../ui/time";
 
 interface Props {
   comments: Array<CommentView>;
@@ -17,6 +18,7 @@ export const CommentList: FC<Props> = ({ comments, onDeleted }) => {
   const listRef = useRef<HTMLUListElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const deletedRef = useRef(false);
+
   const deletion = useDeleteComment((commentId) => {
     deletedRef.current = true;
     onDeleted(commentId);
@@ -24,7 +26,6 @@ export const CommentList: FC<Props> = ({ comments, onDeleted }) => {
 
   const restoreFocus = () => {
     if (deletedRef.current) {
-      // The delete button disappears after success, so focus the still-present list.
       listRef.current?.focus();
     } else {
       triggerRef.current?.focus();
@@ -51,9 +52,7 @@ export const CommentList: FC<Props> = ({ comments, onDeleted }) => {
             <div className="flex-1">
               <p className="text-sm">
                 <span className="font-medium text-foreground">{comment.authorName}</span>{" "}
-                <time dateTime={comment.createdAt} className="text-xs text-muted-foreground">
-                  {formatRelative(comment.createdAt)}
-                </time>
+                <Time value={comment.createdAt} className="text-xs text-muted-foreground" />
               </p>
               <p
                 className={cn(

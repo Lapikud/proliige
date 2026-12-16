@@ -7,11 +7,11 @@ import { useActionForm } from "~/lib/form";
 import { Button } from "../ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
   DialogTrigger,
+  DialogCancel,
 } from "../ui/dialog";
 import { Field, Form, FormActions, FormError } from "../ui/form";
 import { Textarea } from "../ui/formControls";
@@ -58,11 +58,7 @@ export const UnapproveDialog: FC<Props> = ({
           </Field>
           <FormError />
           <FormActions className="justify-end">
-            <DialogClose asChild>
-              <Button type="button" variant="outline" disabled={pending}>
-                Cancel
-              </Button>
-            </DialogClose>
+            <DialogCancel disabled={pending} />
             <Button type="submit" variant="danger" className="cursor-pointer" disabled={pending}>
               {pending ? "Unapproving…" : "Unapprove"}
             </Button>

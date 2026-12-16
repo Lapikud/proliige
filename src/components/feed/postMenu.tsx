@@ -1,14 +1,12 @@
 "use client";
 
-import { Ellipsis } from "lucide-react";
 import { useState, type FC } from "react";
 import { toast } from "sonner";
 import { setProofHiddenAction } from "~/actions/review";
-import { useAction } from "~/lib/form";
-import { Button } from "../ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { Menu, MenuContent, MenuItem, MoreButton } from "../ui/menu";
 import { ReportDialog } from "./reportDialog";
 import { UnapproveDialog } from "./unapproveDialog";
+import { useFeedVisibility } from "./useFeedVisibility";
 
 interface Props {
   proofId: string;
@@ -22,9 +20,6 @@ interface Props {
   onUnapproved: () => void;
 }
 
-const itemClassName =
-  "w-full rounded-lg px-3 py-2 text-left text-sm font-semibold hover:bg-muted disabled:opacity-50";
-
 export const PostMenu: FC<Props> = ({
   proofId,
   taskTitle,
@@ -36,92 +31,55 @@ export const PostMenu: FC<Props> = ({
   onHiddenChange,
   onUnapproved,
 }) => {
-  const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<"report" | "unapprove" | null>(null);
   const [reported, setReported] = useState(initiallyReported);
-  const close = () => {
-    setMenuOpen(false);
-  };
-  const visibility = useAction(setProofHiddenAction, {
-    onSuccess: (_data, input) => {
-      onHiddenChange(input.hidden);
-      if (input.hidden) {
-        toast("Removed from the feed.", {
-          action: {
-            label: "Undo",
-            onClick: () => {
-              visibility.run({
-                proofId,
-                hidden: false,
-              });
-            },
-          },
-        });
-      }
-    },
-    onError: (message) => {
-      toast.error(message);
-    },
-  });
-  const openDialog = (next: "report" | "unapprove") => {
-    close();
-    setDialog(next);
-  };
+
+  const visibility = useFeedVisibility(setProofHiddenAction, { proofId }, onHiddenChange);
+
   const onOpenChange = (open: boolean) => {
-    if (!open) setDialog(null);
+    if (!open) {
+      setDialog(null);
+    }
   };
 
   return (
     <>
-      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-        <PopoverTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="Post actions" title="Post actions">
-            <Ellipsis aria-hidden="true" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="min-w-48">
+      <Menu>
+        <MoreButton label="Post actions" />
+        <MenuContent>
           {canModerate ? (
             <>
               {canHide && (
-                <button
-                  type="button"
+                <MenuItem
                   disabled={visibility.pending}
-                  className={itemClassName}
-                  onClick={() => {
-                    close();
-                    visibility.run({
-                      proofId,
-                      hidden: !hidden,
-                    });
+                  onSelect={() => {
+                    visibility.setHidden(!hidden);
                   }}
                 >
                   {hidden ? "Show in feed" : "Remove from feed"}
-                </button>
+                </MenuItem>
               )}
-              <button
-                type="button"
-                className={`${itemClassName} text-destructive`}
-                onClick={() => {
-                  openDialog("unapprove");
+              <MenuItem
+                className="text-destructive"
+                onSelect={() => {
+                  setDialog("unapprove");
                 }}
               >
                 Unapprove…
-              </button>
+              </MenuItem>
             </>
           ) : (
-            <button
-              type="button"
+            <MenuItem
               disabled={reported}
-              className={itemClassName}
-              onClick={() => {
-                openDialog("report");
+              onSelect={() => {
+                setDialog("report");
               }}
             >
               {reported ? "Reported" : "Report post…"}
-            </button>
+            </MenuItem>
           )}
-        </PopoverContent>
-      </Popover>
+        </MenuContent>
+      </Menu>
       {canModerate ? (
         <UnapproveDialog
           proofId={proofId}

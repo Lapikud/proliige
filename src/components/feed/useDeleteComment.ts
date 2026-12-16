@@ -6,6 +6,7 @@ import { useAction } from "~/lib/form";
 
 export function useDeleteComment(onDeleted: (commentId: string) => void) {
   const [commentId, setCommentId] = useState<string | null>(null);
+
   const { run, pending, error, clearError } = useAction(deleteCommentAction, {
     onSuccess: (_, { commentId: deletedId }) => {
       onDeleted(deletedId);
@@ -14,18 +15,24 @@ export function useDeleteComment(onDeleted: (commentId: string) => void) {
   });
 
   const requestDelete = (id: string) => {
-    if (pending) return;
+    if (pending) {
+      return;
+    }
 
     clearError();
     setCommentId(id);
   };
 
   const dismiss = () => {
-    if (!pending) setCommentId(null);
+    if (!pending) {
+      setCommentId(null);
+    }
   };
 
   const confirm = () => {
-    if (commentId === null || pending) return;
+    if (commentId === null || pending) {
+      return;
+    }
 
     run({ commentId });
   };
