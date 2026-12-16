@@ -1,12 +1,50 @@
-import { Fragment, type FC, type ReactNode } from "react";
-import { type Inline, parseMarkdown } from "~/lib/markdown";
+import type { FC } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
+import remarkBreaks from "remark-breaks";
 import { cn } from "~/lib/utils";
 
-const headingClass = {
-  1: "text-[1.25em] font-black",
-  2: "text-[1.125em] font-black",
-  3: "font-bold",
-} as const;
+const components: Components = {
+  h1: ({ children }) => <h3 className="text-[1.25em] font-bold">{children}</h3>,
+  h2: ({ children }) => <h4 className="text-[1.125em] font-bold">{children}</h4>,
+  h3: ({ children }) => <h5 className="font-bold">{children}</h5>,
+  h4: ({ children }) => <h5 className="font-bold">{children}</h5>,
+  h5: ({ children }) => <h5 className="font-bold">{children}</h5>,
+  h6: ({ children }) => <h5 className="font-bold">{children}</h5>,
+  ul: ({ children }) => <ul className="flex list-disc flex-col gap-1 pl-5">{children}</ul>,
+  ol: ({ children, start }) => (
+    <ol start={start} className="flex list-decimal flex-col gap-1 pl-5">
+      {children}
+    </ol>
+  ),
+  blockquote: ({ children }) => (
+    <blockquote className="flex flex-col gap-2 border-l-2 border-border pl-3 text-muted-foreground">
+      {children}
+    </blockquote>
+  ),
+  pre: ({ children }) => (
+    <pre className="max-w-full overflow-x-auto rounded-lg bg-muted px-2 py-2 whitespace-pre">
+      {children}
+    </pre>
+  ),
+  code: ({ children }) => (
+    <code className="rounded-[4px] bg-muted px-1 font-mono text-[0.875em]">{children}</code>
+  ),
+  a: ({ children, href }) =>
+    href ? (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="font-bold text-brand-ink underline underline-offset-4"
+      >
+        {children}
+      </a>
+    ) : (
+      children
+    ),
+};
+
+const keepWebLinks = (url: string) => (/^https?:\/\//i.test(url) ? url : "");
 
 export const UserText: FC<{ text: string; markdown: boolean; className?: string }> = ({
   text,
@@ -34,86 +72,13 @@ export const Markdown: FC<{ source: string; className?: string | undefined }> = 
   className,
 }) => (
   <div className={cn("flex max-w-full min-w-0 flex-col gap-2 wrap-break-word", className)}>
-    {parseMarkdown(source).map((block, index) => {
-      switch (block.type) {
-        case "heading": {
-          const Heading = `h${String(block.level + 2)}` as "h3" | "h4" | "h5";
-
-          return (
-            <Heading key={index} className={headingClass[block.level]}>
-              {renderInline(block.children)}
-            </Heading>
-          );
-        }
-        case "list": {
-          const List = block.ordered ? "ol" : "ul";
-
-          return (
-            <List
-              key={index}
-              className={cn(
-                "flex flex-col gap-1 pl-5",
-                block.ordered ? "list-decimal" : "list-disc",
-              )}
-            >
-              {block.items.map((item, itemIndex) => (
-                <li key={itemIndex}>{renderInline(item)}</li>
-              ))}
-            </List>
-          );
-        }
-        case "code":
-          return (
-            <pre
-              key={index}
-              className="max-w-full overflow-x-auto rounded-lg bg-muted px-3 py-2 font-mono text-[0.875em] whitespace-pre"
-            >
-              <code>{block.text}</code>
-            </pre>
-          );
-        case "paragraph":
-          return (
-            <p key={index}>
-              {block.lines.map((line, lineIndex) => (
-                <Fragment key={lineIndex}>
-                  {lineIndex > 0 && <br />}
-                  {renderInline(line)}
-                </Fragment>
-              ))}
-            </p>
-          );
-      }
-    })}
+    <ReactMarkdown
+      remarkPlugins={[remarkBreaks]}
+      components={components}
+      disallowedElements={["img"]}
+      urlTransform={keepWebLinks}
+    >
+      {source}
+    </ReactMarkdown>
   </div>
 );
-
-function renderInline(nodes: ReadonlyArray<Inline>): ReactNode {
-  return nodes.map((node, index) => {
-    switch (node.type) {
-      case "text":
-        return <Fragment key={index}>{node.text}</Fragment>;
-      case "code":
-        return (
-          <code key={index} className="rounded bg-muted px-1 font-mono text-[0.875em]">
-            {node.text}
-          </code>
-        );
-      case "strong":
-        return <strong key={index}>{renderInline(node.children)}</strong>;
-      case "em":
-        return <em key={index}>{renderInline(node.children)}</em>;
-      case "link":
-        return (
-          <a
-            key={index}
-            href={node.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-bold text-brand-ink underline underline-offset-4"
-          >
-            {renderInline(node.children)}
-          </a>
-        );
-    }
-  });
-}

@@ -1,15 +1,14 @@
 import type { ObjectStoragePort } from "~/core/ports/objectStorage";
 
-interface StoredObject {
+export interface StoredObject {
   bytes: Uint8Array;
   contentType: string;
 }
 
-export function createMemoryObjectStorage() {
-  const objects = new Map<string, StoredObject>();
-
+export function createMemoryObjectStorage(objects = new Map<string, StoredObject>()) {
   const find = (objectKey: string) => {
     const object = objects.get(objectKey);
+
     if (!object) {
       throw new Error(`No object stored at ${objectKey}.`);
     }
@@ -53,13 +52,13 @@ export function createMemoryObjectStorage() {
       const { bytes, contentType } = find(objectKey);
 
       return Promise.resolve({
+        contentType,
         stream: new ReadableStream<Uint8Array>({
           start(controller) {
             controller.enqueue(bytes);
             controller.close();
           },
         }),
-        contentType,
         sizeBytes: bytes.length,
       });
     },

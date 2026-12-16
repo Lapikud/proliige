@@ -1,3 +1,5 @@
+import { countOf } from "~/lib/utils";
+
 const units = [
   {
     suffix: "y",
@@ -35,41 +37,54 @@ const maxSeconds = 2_147_483_647;
 
 export function parseCooldownInput(value: string): number | null {
   const trimmed = value.trim();
-  if (!trimmed) return null;
-  if (/^0+$/.test(trimmed)) return 0;
 
-  let cursor = 0;
-  let seconds = 0;
-  const usedUnits = new Set<string>();
-  const token = /(\d+)(mo|y|d|h|m|s)/gy;
-
-  while (cursor < trimmed.length) {
-    while (trimmed[cursor] === " ") cursor += 1;
-    token.lastIndex = cursor;
-    const match = token.exec(trimmed);
-    const suffix = match?.[2];
-    if (!match || suffix === undefined || usedUnits.has(suffix)) return null;
-
-    usedUnits.add(suffix);
-    const unit = units.find(({ suffix: candidate }) => candidate === suffix);
-    if (!unit) return null;
-    seconds += Number(match[1]) * unit.seconds;
-    if (!Number.isSafeInteger(seconds) || seconds > maxSeconds) return null;
-    cursor = token.lastIndex;
-    if (cursor < trimmed.length && trimmed[cursor] !== " ") return null;
+  if (!trimmed) {
+    return null;
   }
 
-  return seconds;
+  if (/^0+$/.test(trimmed)) {
+    return 0;
+  }
+
+  const parts = trimmed.split(/ +/).map((part) => parsePart(part));
+  const suffixes = new Set(parts.map((part) => part?.suffix));
+
+  if (suffixes.has(undefined) || suffixes.size < parts.length) {
+    return null;
+  }
+
+  const seconds = parts.reduce((sum, part) => sum + (part?.seconds ?? 0), 0);
+
+  return seconds > maxSeconds ? null : seconds;
+}
+
+function parsePart(part: string) {
+  const unit = units.find(({ suffix }) => part.endsWith(suffix));
+  const amount = part.slice(0, part.length - (unit?.suffix.length ?? 0));
+
+  return unit && /^\d+$/.test(amount)
+    ? {
+        suffix: unit.suffix,
+        seconds: Number(amount) * unit.seconds,
+      }
+    : null;
 }
 
 export function formatCooldownInput(seconds: number): string {
-  if (!Number.isSafeInteger(seconds) || seconds < 0) return "";
-  if (seconds === 0) return "0";
+  if (!Number.isSafeInteger(seconds) || seconds < 0) {
+    return "";
+  }
+
+  if (seconds === 0) {
+    return "0";
+  }
 
   let remaining = seconds;
   const parts: Array<string> = [];
+
   for (const unit of units) {
     const count = Math.floor(remaining / unit.seconds);
+
     if (count > 0) {
       parts.push(`${count}${unit.suffix}`);
       remaining %= unit.seconds;
@@ -79,25 +94,30 @@ export function formatCooldownInput(seconds: number): string {
   return parts.join(" ");
 }
 
-export function describeCooldownDuration(seconds: number): string {
-  if (seconds === 0) return "The task can be resubmitted immediately.";
-
+export function describeDuration(seconds: number): string {
   let remaining = seconds;
   const parts: Array<string> = [];
+
   for (const unit of units) {
     const count = Math.floor(remaining / unit.seconds);
+
     if (count > 0) {
-      parts.push(`${count} ${unit.label}${count === 1 ? "" : "s"}`);
+      parts.push(countOf(count, unit.label));
       remaining %= unit.seconds;
     }
   }
 
-  let duration: string;
-  if (parts.length === 1) {
-    duration = parts[0] ?? "";
-  } else {
-    duration = `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1) ?? ""}`;
+  if (parts.length <= 1) {
+    return parts[0] ?? "";
   }
 
-  return `The task can be resubmitted in ${duration}.`;
+  return `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1) ?? ""}`;
+}
+
+export function describeCooldownDuration(seconds: number): string {
+  if (seconds === 0) {
+    return "The task can be resubmitted immediately.";
+  }
+
+  return `The task can be resubmitted in ${describeDuration(seconds)}.`;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { User } from "~/domain/user";
-import { navItemsFor, startPageFor } from "~/lib/navigation";
+import { currentNavHref, navItemsFor, startPageFor } from "~/lib/navigation";
 
 const person = (roles: User["roles"]): User => ({
   id: "u1",
@@ -17,6 +17,10 @@ const member = person(["member"]);
 const pixel = person(["member", "pixel"]);
 const admin = person(["admin"]);
 
+const profile = "/users/u1";
+const feed = "/";
+const reviews = "/admin/review";
+
 const links = (user: User | null, where: "desktop" | "mobile") =>
   navItemsFor(user)
     .filter((item) => item.only === undefined || item.only === where)
@@ -24,11 +28,11 @@ const links = (user: User | null, where: "desktop" | "mobile") =>
 
 describe("navItemsFor", () => {
   it.each([
-    ["a visitor", visitor, ["/", "/login"]],
-    ["a signed-in account in no group", ipauser, ["/", "/users/u1"]],
-    ["a member", member, ["/", "/tasks/suggest", "/users/u1"]],
-    ["a pixel", pixel, ["/", "/tasks", "/proofs", "/users/u1"]],
-    ["an admin", admin, ["/", "/admin/review", "/admin/tasks", "/users/u1"]],
+    ["a visitor", visitor, [feed, "/login"]],
+    ["a signed-in account in no group", ipauser, [feed, profile]],
+    ["a member", member, [feed, "/tasks/suggest", profile]],
+    ["a pixel", pixel, [feed, "/tasks", profile]],
+    ["an admin", admin, [feed, reviews, "/admin", profile]],
   ] as const)("gives %s their phone tabs", (_who, user, expected) => {
     expect(links(user, "mobile")).toEqual(expected);
   });
@@ -45,13 +49,34 @@ describe("navItemsFor", () => {
   });
 
   it("shows the reviewer the number of reviews requested from them", () => {
-    expect(navItemsFor(admin, 3).find((item) => item.href === "/admin/review")?.count).toBe(3);
+    expect(navItemsFor(admin, 3).find((item) => item.href === reviews)?.count).toBe(3);
+  });
+
+  it("falls back to a quiet count of every waiting proof when nothing is requested", () => {
+    const review = navItemsFor(admin, 0, 5).find((item) => item.href === reviews);
+
+    expect(review?.count).toBe(5);
+    expect(review?.quietCount).toBe(true);
+
+    expect(navItemsFor(admin, 2, 5).find((item) => item.href === reviews)?.quietCount).toBe(false);
+  });
+});
+
+describe("currentNavHref", () => {
+  it.each([
+    [feed, "/"],
+    ["/admin", "/admin"],
+    ["/admin/pixels", "/admin"],
+    [reviews, reviews],
+    ["/notifications", undefined],
+  ])("on %s marks %s", (pathname, expected) => {
+    expect(currentNavHref(pathname, navItemsFor(admin))).toBe(expected);
   });
 });
 
 describe("startPageFor", () => {
   it.each([
-    ["an admin", admin, "/admin/review"],
+    ["an admin", admin, reviews],
     ["a member", member, "/"],
     ["a pixel", pixel, "/tasks"],
     ["a signed-in account in no group", ipauser, "/"],

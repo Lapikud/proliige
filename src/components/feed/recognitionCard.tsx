@@ -1,18 +1,17 @@
 "use client";
 
-import { Award, ExternalLink, EyeOff } from "lucide-react";
-import Image from "next/image";
+import { Award } from "lucide-react";
 import { type FC, useState } from "react";
 import type { RecognitionBadge } from "~/core/ports/recognition";
-import { cn, formatRelative } from "~/lib/utils";
-import { UserText } from "../ui/markdown";
-import { Badge } from "../ui/badge";
-import { Card, CardContent } from "../ui/card";
+import { cn } from "~/lib/utils";
+import { Card, CardNote } from "../ui/card";
 import { ClampedText } from "./clampedText";
-import type { FeedEntryView } from "./model";
+import { FullPost } from "./fullPost";
+import type { FeedEntryView } from "~/lib/feedView";
+import { OffFeedNotice } from "./offFeedNotice";
 import { PostActions } from "./postActions";
-import { PostDialog } from "./postDialog";
 import { PostHeader } from "./postHeader";
+import { RecognitionExtras, RecognitionSubtitle } from "./recognitionDetails";
 import { RecognitionMenu } from "./recognitionMenu";
 import { usePost } from "./usePost";
 
@@ -33,35 +32,29 @@ export const RecognitionCard: FC<Props> = ({
   const [removed, setRemoved] = useState(initialEntry.offFeed === "removed");
   const [takenBack, setTakenBack] = useState(false);
   const post = usePost(entry);
+
   const openPost = () => {
     post.openPost();
   };
-  const subtitle = (
-    <>
-      Recognized by {entry.reviewer?.displayName ?? "a reviewer"} ·{" "}
-      <time dateTime={entry.approvedAt}>{formatRelative(entry.approvedAt)}</time>
-    </>
-  );
 
   if (takenBack) {
     return (
-      <Card>
-        <CardContent className="text-sm text-muted-foreground">
-          Took back {entry.points} points from {entry.user.displayName}&rsquo;s recognition.
-        </CardContent>
-      </Card>
+      <CardNote>
+        Took back {entry.points} points from {entry.user.displayName}&rsquo;s recognition.
+      </CardNote>
     );
   }
 
   return (
-    <Card className={cn("overflow-hidden", !post.comments.open && "pb-2", removed && "dark")}>
-      {removed && (
-        <p className="flex items-center gap-2 border-b border-border px-4 py-2 text-xs font-semibold text-muted-foreground">
-          <EyeOff className="size-3.5 shrink-0" aria-hidden />
-          Removed from the feed. Only admins see it.
-        </p>
+    <Card
+      className={cn(
+        "overflow-hidden",
+        !post.comments.open && "pb-2",
+        removed && "border-dashed bg-muted",
       )}
-      <PostHeader entry={entry} subtitle={subtitle}>
+    >
+      {removed && <OffFeedNotice removed />}
+      <PostHeader entry={entry} subtitle={<RecognitionSubtitle entry={entry} />}>
         {canModerate && (
           <RecognitionMenu
             editing={{
@@ -108,69 +101,7 @@ export const RecognitionCard: FC<Props> = ({
         <RecognitionExtras entry={entry} />
       </div>
       <PostActions post={post} postId={entry.proofId} canReact={canReact} />
-      <PostDialog
-        entry={entry}
-        post={post}
-        canReact={canReact}
-        title={`${entry.user.displayName} was recognized`}
-        subtitle={subtitle}
-      >
-        <p className="flex items-center gap-2 text-sm font-bold text-brand-ink">
-          <Award aria-hidden="true" className="size-4" /> Contribution recognized
-        </p>
-        <UserText
-          text={entry.recognitionDescription ?? ""}
-          markdown={entry.textMarkdown}
-          className="text-xl leading-relaxed text-pretty sm:text-2xl"
-        />
-        <RecognitionExtras entry={entry} />
-      </PostDialog>
+      <FullPost entry={entry} post={post} canReact={canReact} />
     </Card>
   );
 };
-
-const RecognitionExtras: FC<{ entry: FeedEntryView }> = ({ entry }) => (
-  <>
-    {!!entry.badges?.length && (
-      <ul aria-label="Earned badges" className="mt-3 flex list-none flex-wrap gap-2 p-0">
-        {entry.badges.map((badge) => (
-          <li key={badge.id}>
-            <Badge variant="brand" className="gap-1.5">
-              {badge.imageUrl && (
-                <Image
-                  src={badge.imageUrl}
-                  alt=""
-                  width={16}
-                  height={16}
-                  unoptimized
-                  className="size-4 rounded-full object-cover"
-                />
-              )}
-              {badge.label}
-            </Badge>
-          </li>
-        ))}
-      </ul>
-    )}
-    {!!entry.achievementLinks?.length && (
-      <ul
-        aria-label="Achievement evidence"
-        className="mt-3 flex list-none flex-col gap-2 border-t border-border pt-3"
-      >
-        {entry.achievementLinks.map((link) => (
-          <li key={`${link.title}-${link.url}`}>
-            <a
-              href={link.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-sm font-bold text-brand-ink underline underline-offset-4"
-            >
-              {link.title}
-              <ExternalLink aria-hidden="true" className="size-3" />
-            </a>
-          </li>
-        ))}
-      </ul>
-    )}
-  </>
-);

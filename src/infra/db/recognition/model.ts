@@ -10,13 +10,9 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { gt } from "drizzle-orm";
+import type { AchievementLink } from "~/core/ports/recognition";
 import { predicate } from "../predicate";
 import { users } from "../user/model";
-
-export interface AchievementLink {
-  readonly title: string;
-  readonly url: string;
-}
 
 export const recognitions = pgTable(
   "recognitions",

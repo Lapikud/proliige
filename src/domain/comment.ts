@@ -10,9 +10,11 @@ export type CommentValidationFailure =
 
 export function validateCommentBody(raw: string): CommentValidationFailure | null {
   const trimmed = raw.trim();
+
   if (trimmed.length === 0) {
     return { kind: "empty" };
   }
+
   if (trimmed.length > feedConfig.maxCommentLength) {
     return {
       kind: "too_long",
@@ -34,30 +36,22 @@ export function normaliseCommentBody(raw: string): string {
   return raw.trim().replaceAll("\r\n", "\n");
 }
 
-export function isRateLimited(
-  recentCommentTimes: ReadonlyArray<Date>,
-  now: Date,
-  limit = feedConfig.commentRateLimit,
-): boolean {
-  const windowStart = now.getTime() - limit.windowSeconds * 1000;
-  const withinWindow = recentCommentTimes.filter((t) => t.getTime() >= windowStart);
-
-  return withinWindow.length >= limit.maxComments;
-}
+export const rateLimitWindowStart = (now: Date, limit = feedConfig.commentRateLimit): Date =>
+  new Date(now.getTime() - limit.windowSeconds * 1000);
 
 export function rateLimitRetryAt(
   recentCommentTimes: ReadonlyArray<Date>,
   now: Date,
   limit = feedConfig.commentRateLimit,
 ): Date | null {
-  if (!isRateLimited(recentCommentTimes, now, limit)) {
+  const windowStart = rateLimitWindowStart(now, limit);
+  const withinWindow = recentCommentTimes.filter((time) => time >= windowStart);
+
+  if (withinWindow.length < limit.maxComments) {
     return null;
   }
-  const windowStart = now.getTime() - limit.windowSeconds * 1000;
-  const withinWindow = recentCommentTimes
-    .filter((t) => t.getTime() >= windowStart)
-    .sort((a, b) => a.getTime() - b.getTime());
-  const [oldest] = withinWindow;
 
-  return oldest ? new Date(oldest.getTime() + limit.windowSeconds * 1000) : null;
+  const oldest = Math.min(...withinWindow.map((time) => time.getTime()));
+
+  return new Date(oldest + limit.windowSeconds * 1000);
 }

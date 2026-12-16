@@ -33,19 +33,28 @@ export function SelectableAccordion<Item extends { readonly id: string }>({
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
   const selectableItems = items.filter((item) => !isItemDisabled(item));
   const selected = selectableItems.filter((item) => selectedIds.has(item.id));
+
   const clear = () => {
     setSelectedIds(new Set());
   };
+
   const toggle = (itemId: string, checked: boolean) => {
     const next = new Set(selected.map((item) => item.id));
-    if (checked) next.add(itemId);
-    else next.delete(itemId);
+
+    if (checked) {
+      next.add(itemId);
+    } else {
+      next.delete(itemId);
+    }
+
     setSelectedIds(next);
   };
 
   let allState: boolean | "indeterminate" = false;
-  if (selected.length > 0)
+
+  if (selected.length > 0) {
     allState = selected.length === selectableItems.length ? true : "indeterminate";
+  }
 
   return (
     <GroupAccordionItem

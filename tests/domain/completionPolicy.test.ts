@@ -14,7 +14,7 @@ const proof = (overrides: Partial<ProofSnapshot>): ProofSnapshot => ({
 
 describe("completion policy strategies", () => {
   it("defines a strategy for every policy", () => {
-    expect(Object.keys(completionPolicies).sort()).toEqual([...taskPolicies].sort());
+    expect(new Set(Object.keys(completionPolicies))).toEqual(new Set(taskPolicies));
   });
 
   it("only repeatable uses a cooldown, only single_winner is exclusive", () => {
@@ -23,6 +23,7 @@ describe("completion policy strategies", () => {
       p.usesCooldown,
       p.exclusive,
     ]);
+
     expect(flags).toEqual([
       ["single_winner", false, true],
       ["one_per_user", false, false],
@@ -34,6 +35,7 @@ describe("completion policy strategies", () => {
 describe("standingOf", () => {
   it("counts the user's approved proofs", () => {
     const standing = standingOf([proof({})], "alice");
+
     expect(standing.completedByUser).toBe(true);
   });
 
@@ -47,6 +49,7 @@ describe("standingOf", () => {
       ],
       "alice",
     );
+
     expect(standing.takenByAnyone).toBe(false);
   });
 
@@ -62,7 +65,9 @@ describe("standingOf", () => {
       ],
       "alice",
     );
+
     expect(standing.lastApprovedAt?.getTime()).toBe(hoursAgo(2).getTime());
+
     expect(
       completionPolicies.repeatable.refuse({
         ...standing,
@@ -70,6 +75,7 @@ describe("standingOf", () => {
         now,
       }),
     ).toBe("cooldown_active");
+
     expect(
       completionPolicies.repeatable.refuse({
         ...standing,
@@ -83,6 +89,7 @@ describe("standingOf", () => {
 describe("repeatable without a cooldown", () => {
   it("never refuses, even when the last approval is timestamped after now", () => {
     const standing = standingOf([proof({ reviewedAt: new Date(now.getTime() + 60_000) })], "alice");
+
     expect(
       completionPolicies.repeatable.refuse({
         ...standing,
@@ -90,6 +97,7 @@ describe("repeatable without a cooldown", () => {
         now,
       }),
     ).toBeNull();
+
     expect(
       completionPolicies.repeatable.refuse({
         ...standing,

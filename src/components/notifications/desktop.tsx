@@ -24,6 +24,7 @@ export const DesktopNotifications: FC<Props> = ({ vapidPublicKey }) => {
   const act = (change: () => Promise<State>) => {
     setBusy(true);
     setError(null);
+
     change()
       .then(setState)
       .catch(() => {
@@ -37,6 +38,7 @@ export const DesktopNotifications: FC<Props> = ({ vapidPublicKey }) => {
   if (state === "loading" || state === "unsupported") {
     return null;
   }
+
   if (state === "denied") {
     return (
       <Notice>
@@ -46,14 +48,14 @@ export const DesktopNotifications: FC<Props> = ({ vapidPublicKey }) => {
     );
   }
 
+  const reach = vapidPublicKey ? ", even with the site closed" : " while this site is open";
+
   return (
     <Notice className="flex flex-wrap items-center justify-between gap-3">
       <span>
         {state === "on"
           ? "Desktop notifications are on for this browser."
-          : vapidPublicKey
-            ? "Get a desktop notification when something needs you, even with the site closed."
-            : "Get a desktop notification when something needs you while this site is open."}
+          : `Get a desktop notification when something needs you${reach}.`}
         {error && <span className="block text-destructive">{error}</span>}
       </span>
       {state === "on" ? (
@@ -86,26 +88,33 @@ export const DesktopNotifications: FC<Props> = ({ vapidPublicKey }) => {
 };
 
 function supportsPush(): boolean {
-  return "serviceWorker" in navigator && "PushManager" in window;
+  return "serviceWorker" in navigator && "PushManager" in globalThis;
 }
 
 async function currentState(vapidPublicKey: string | null): Promise<State> {
-  if (!("Notification" in window)) {
+  if (!("Notification" in globalThis)) {
     return "unsupported";
   }
+
   if (Notification.permission === "denied") {
     return "denied";
   }
+
   if (Notification.permission !== "granted") {
     return "off";
   }
+
   if (vapidPublicKey === null || !supportsPush()) {
     return "on";
   }
-  const subscription = await (await registerWorker()).pushManager.getSubscription();
+
+  const worker = await registerWorker();
+  const subscription = await worker.pushManager.getSubscription();
+
   if (subscription === null) {
     return "off";
   }
+
   await save(subscription);
 
   return "on";
@@ -113,19 +122,24 @@ async function currentState(vapidPublicKey: string | null): Promise<State> {
 
 async function turnOn(vapidPublicKey: string | null): Promise<State> {
   const permission = await Notification.requestPermission();
+
   if (permission !== "granted") {
     return permission === "denied" ? "denied" : "off";
   }
+
   if (vapidPublicKey === null || !supportsPush()) {
     return "on";
   }
+
   const registration = await registerWorker();
+
   const subscription =
     (await registration.pushManager.getSubscription()) ??
     (await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: decodeBase64Url(vapidPublicKey),
     }));
+
   await save(subscription);
 
   return "on";
@@ -141,11 +155,14 @@ export async function forgetThisBrowser(): Promise<void> {
   if (!supportsPush()) {
     return;
   }
+
   const registration = await navigator.serviceWorker.getRegistration("/serviceWorker.js");
   const subscription = await registration?.pushManager.getSubscription();
+
   if (!subscription) {
     return;
   }
+
   await removePushSubscriptionAction({ endpoint: subscription.endpoint });
   await subscription.unsubscribe();
 }
@@ -158,9 +175,11 @@ async function save(subscription: PushSubscription): Promise<void> {
   const { endpoint, keys } = subscription.toJSON();
   const p256dh = keys?.p256dh;
   const auth = keys?.auth;
+
   if (endpoint === undefined || p256dh === undefined || auth === undefined) {
     throw new Error("The browser returned an incomplete push subscription.");
   }
+
   const result = await savePushSubscriptionAction({
     endpoint,
     keys: {
@@ -168,6 +187,7 @@ async function save(subscription: PushSubscription): Promise<void> {
       auth,
     },
   });
+
   if (!result.ok) {
     throw new Error(result.error);
   }
@@ -178,7 +198,7 @@ function decodeBase64Url(value: string): Uint8Array<ArrayBuffer> {
     .replaceAll("-", "+")
     .replaceAll("_", "/");
 
-  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+  return Uint8Array.from(atob(base64), (char) => char.codePointAt(0) ?? 0);
 }
 
 export function showDesktopNotification(
@@ -189,13 +209,19 @@ export function showDesktopNotification(
   },
   onOpen: () => void,
 ): void {
-  if (!("Notification" in window) || Notification.permission !== "granted" || !document.hidden) {
+  if (
+    !("Notification" in globalThis) ||
+    Notification.permission !== "granted" ||
+    !document.hidden
+  ) {
     return;
   }
+
   const shown = new Notification(notification.title, {
     body: notification.message,
     tag: notification.id,
   });
+
   shown.onclick = () => {
     window.focus();
     onOpen();

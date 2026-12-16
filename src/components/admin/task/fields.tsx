@@ -13,56 +13,59 @@ import {
 } from "~/lib/taskDuration";
 import { Field } from "../../ui/form";
 import { Checkbox, Input, Select, Textarea } from "../../ui/formControls";
-import type { CategoryView, TaskView } from "./model";
+import type { CategoryView, TaskDraft, TaskView } from "./model";
+import { CategorySelect } from "../../task/categorySelect";
 
 interface Props {
   readonly categories: Array<CategoryView>;
+  readonly suggesting?: boolean;
 }
 
-export const TaskFields: FC<Props> = ({ categories }) => {
+export const TaskFields: FC<Props> = ({ categories, suggesting = false }) => {
   const { control, setValue } = useFormContext<{ task: TaskValues }>();
+
   const [policy, photoRequired, cooldownSeconds] = useWatch({
     control,
     name: ["task.policy", "task.photoRequired", "task.cooldownSeconds"],
   });
+
   const [cooldownInput, setCooldownInput] = useState(() => formatCooldownInput(cooldownSeconds));
 
   return (
     <>
       <Field name="task.title" label="Title">
-        {(control) => <Input {...control} />}
+        {(field) => <Input {...field} />}
       </Field>
       <Field name="task.description" label="Description">
-        {(control) => <Textarea rows={3} {...control} />}
+        {(field) => <Textarea rows={3} {...field} />}
       </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field name="task.categoryId" label="Category">
-          {(control) => (
-            <Select {...control}>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </Select>
-          )}
+          {(field) => <CategorySelect categories={categories} {...field} />}
         </Field>
-        <Field name="task.points" label="Points" options={{ valueAsNumber: true }}>
-          {(control) => <Input type="number" min={0} step={1} {...control} />}
+        <Field
+          name="task.points"
+          label={suggesting ? "Points you think it is worth" : "Points"}
+          {...(suggesting ? { hint: "An admin sets the final points when publishing." } : {})}
+          options={{ valueAsNumber: true }}
+        >
+          {(field) => <Input type="number" min={0} step={1} {...field} />}
         </Field>
-        <Field name="task.policy" label="Completion policy">
-          {(control) => (
-            <Select {...control}>
-              {taskPolicies.map((value) => (
-                <option key={value} value={value}>
-                  {describeTaskPolicy(value)}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        {completionPolicy(policy).usesCooldown && (
+        {!suggesting && (
+          <Field name="task.policy" label="Completion policy">
+            {(field) => (
+              <Select {...field}>
+                {taskPolicies.map((value) => (
+                  <option key={value} value={value}>
+                    {describeTaskPolicy(value)}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        )}
+        {!suggesting && completionPolicy(policy).usesCooldown && (
           <Field name="task.cooldownSeconds" label="Cooldown">
             {(field) => (
               <>
@@ -77,8 +80,10 @@ export const TaskFields: FC<Props> = ({ categories }) => {
                   value={cooldownInput}
                   onChange={(event: ChangeEvent<HTMLInputElement>) => {
                     const value = event.target.value;
+
                     setCooldownInput(value);
                     const parsed = parseCooldownInput(value);
+
                     setValue("task.cooldownSeconds", parsed ?? Number.NaN, {
                       shouldDirty: true,
                       shouldValidate: true,
@@ -96,20 +101,22 @@ export const TaskFields: FC<Props> = ({ categories }) => {
         )}
       </div>
 
-      <div className="flex flex-wrap gap-x-6 gap-y-2">
-        <Field name="task.photoRequired" label="Require photos" inline>
-          {(control) => <Checkbox {...control} />}
-        </Field>
-        <Field name="task.textRequired" label="Require a written answer" inline>
-          {(control) => <Checkbox {...control} />}
-        </Field>
-        <Field name="task.showOnFeed" label="Show proofs on the feed" inline>
-          {(control) => <Checkbox {...control} />}
-        </Field>
-      </div>
-      {photoRequired && (
-        <Field name="task.photoInstructions" label="Instructions shown to the user">
-          {(control) => <Input placeholder="Upload a photo of the sorted recycling" {...control} />}
+      {!suggesting && (
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <Field name="task.photoRequired" label="Require photos" inline>
+            {(field) => <Checkbox {...field} />}
+          </Field>
+          <Field name="task.textRequired" label="Require a written answer" inline>
+            {(field) => <Checkbox {...field} />}
+          </Field>
+          <Field name="task.showOnFeed" label="Show proofs on the feed" inline>
+            {(field) => <Checkbox {...field} />}
+          </Field>
+        </div>
+      )}
+      {!suggesting && photoRequired && (
+        <Field name="task.photoInstructions" label="Instructions shown to the pixel">
+          {(field) => <Input placeholder="Upload a photo of the sorted recycling" {...field} />}
         </Field>
       )}
     </>
@@ -120,6 +127,7 @@ export function taskValues(
   categories: Array<CategoryView>,
   task?: TaskView,
   categoryId?: string,
+  draft?: TaskDraft,
 ): TaskValues {
   if (task) {
     return {
@@ -147,5 +155,6 @@ export function taskValues(
     photoInstructions: "",
     textRequired: false,
     showOnFeed: true,
+    ...draft,
   };
 }

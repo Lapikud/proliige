@@ -1,8 +1,10 @@
 import { feedConfig } from "~/config/feed";
-import type { FeedCursor, FeedPage } from "~/domain/feed";
+import { notFound } from "~/domain/errors";
+import type { FeedCursor, FeedEntry, FeedPage } from "~/domain/feed";
 import { userCanModeratePosts, userCanViewFeed } from "~/domain/rules";
 import { guard } from "../guard";
 import type { FeedRepository } from "../ports/feed";
+import { photoUrl } from "~/domain/photo";
 
 interface Deps {
   readonly feed: FeedRepository;
@@ -25,19 +27,47 @@ export function createFeedService({ feed }: Deps) {
         categoryId: input.categoryId ?? null,
         authorId: input.authorId ?? null,
         includeExcludedAuthor: Boolean(input.includeExcludedAuthor && input.authorId),
-        includeHidden: userCanModeratePosts(user),
+        includeHidden: (user !== null && input.authorId === user.id) || userCanModeratePosts(user),
         viewerId: user?.id ?? null,
       });
 
       return {
         nextCursor: page.nextCursor,
-        entries: page.entries.map(({ photoIds, ...entry }) => ({
-          ...entry,
-          photoUrls: photoIds.map((photoId) => `/api/photos/${entry.proofId}/${photoId}`),
-        })),
+        entries: page.entries.map((item) => withPhotoUrls(item)),
       };
+    }),
+
+    getPost: guard(userCanViewFeed, async (user, postId: string): Promise<FeedEntry> => {
+      const {
+        entries: [entry],
+      } = await feed.listFeed({
+        postId,
+        cursor: null,
+        limit: 1,
+        includeExcludedAuthor: true,
+        includeHidden: true,
+        viewerId: user?.id ?? null,
+      });
+
+      const visible =
+        entry !== undefined &&
+        (entry.offFeed === null || entry.user.id === user?.id || userCanModeratePosts(user));
+
+      if (!visible) {
+        throw notFound("That post is no longer available.");
+      }
+
+      return withPhotoUrls(entry);
     }),
   };
 }
 
-export type FeedService = ReturnType<typeof createFeedService>;
+function withPhotoUrls({
+  photoIds,
+  ...entry
+}: Awaited<ReturnType<FeedRepository["listFeed"]>>["entries"][number]): FeedEntry {
+  return {
+    ...entry,
+    photoUrls: photoIds.map((photoId) => photoUrl(entry.proofId, photoId)),
+  };
+}

@@ -4,15 +4,17 @@ export function sniffPhotoContentType(bytes: Uint8Array): string | null {
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
     return "image/jpeg";
   }
+
   const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
   if (bytes.length >= 8 && png.every((b, i) => bytes[i] === b)) {
     return "image/png";
   }
 
   if (
     bytes.length >= 12 &&
-    String.fromCharCode(...bytes.subarray(0, 4)) === "RIFF" &&
-    String.fromCharCode(...bytes.subarray(8, 12)) === "WEBP"
+    String.fromCodePoint(...bytes.subarray(0, 4)) === "RIFF" &&
+    String.fromCodePoint(...bytes.subarray(8, 12)) === "WEBP"
   ) {
     return "image/webp";
   }
@@ -52,17 +54,20 @@ export function validatePhotoBytes(
       failure: { kind: "empty" },
     };
   }
+
   if (sizeBytes > photoLimits.maxFileSizeBytes) {
     return {
       ok: false,
       failure: {
-        kind: "too_large",
         sizeBytes,
+        kind: "too_large",
         maxBytes: photoLimits.maxFileSizeBytes,
       },
     };
   }
+
   const detected = sniffPhotoContentType(leadingBytes);
+
   if (detected === null || !isAllowedContentType(detected)) {
     return {
       ok: false,
@@ -112,3 +117,6 @@ export function extensionForContentType(contentType: string): string {
 export function objectKeyBelongsToUser(objectKey: string, userId: string): boolean {
   return objectKey.startsWith(`photos/${userId}/`);
 }
+
+export const photoUrl = (proofId: string, photoId: string): string =>
+  `/api/photos/${proofId}/${photoId}`;

@@ -73,14 +73,29 @@ export function GroupAccordionItem({
   return (
     <AccordionItem
       value={value}
-      className="group overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-card"
+      className="overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-card"
     >
-      <div className="flex items-center gap-3 border-border px-4 group-data-[state=open]:border-b">
+      <div className="flex items-center gap-3 px-4">
         {leading}
         <AccordionTrigger heading={heading}>{title}</AccordionTrigger>
         {headerAction}
       </div>
-      <AccordionContent className="pb-0">{children}</AccordionContent>
+      <AccordionContent className="border-t border-border pb-0">{children}</AccordionContent>
     </AccordionItem>
+  );
+}
+
+interface GroupTitleProps {
+  readonly name: string;
+  readonly count: number;
+  readonly className?: string;
+}
+
+export function GroupTitle({ name, count, className }: GroupTitleProps) {
+  return (
+    <span className={cn("min-w-0 truncate text-lg", className)}>
+      {name}{" "}
+      <span className="text-sm font-medium text-muted-foreground tabular-nums">· {count}</span>
+    </span>
   );
 }

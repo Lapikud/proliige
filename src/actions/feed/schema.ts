@@ -1,30 +1,21 @@
 import { z } from "zod";
 import { feedConfig } from "~/config/feed";
+import { textUpTo } from "~/actions/text";
 
 const { maxCommentLength } = feedConfig;
 
-export const likeSchema = z.object({ proofId: z.string().min(1) });
+export const openPostSchema = z.object({ postId: z.uuid() });
+
+export const likeSchema = z.object({ proofId: z.uuid() });
 
 export const commentSchema = z.object({
-  proofId: z.string().min(1),
-  body: z
-    .string()
-    .trim()
-    .min(1, "Write something first.")
-    .max(maxCommentLength, `Keep it under ${maxCommentLength} characters.`),
+  proofId: z.uuid(),
+  body: textUpTo(maxCommentLength, "it").min(1, "Write something first."),
 });
 
 export const reportSchema = z.object({
   proofId: z.uuid(),
-  reason: z
-    .string()
-    .trim()
-    .min(1, "Say what is wrong with this post.")
-    .max(300, "Keep the reason under 300 characters."),
+  reason: textUpTo(300, "the reason").min(1, "Say what is wrong with this post."),
 });
 
-export type ReportValues = z.infer<typeof reportSchema>;
-
-export const deleteCommentSchema = z.object({ commentId: z.string().min(1) });
-
-export type CommentValues = z.infer<typeof commentSchema>;
+export const deleteCommentSchema = z.object({ commentId: z.uuid() });

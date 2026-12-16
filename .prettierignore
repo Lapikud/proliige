@@ -1,8 +1,8 @@
 .next
 node_modules
 coverage
-logs
-serverlogs
+/logs
+/serverlogs
 migrations/meta
 pnpm-lock.yaml
 public/brand

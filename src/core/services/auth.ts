@@ -18,6 +18,7 @@ export function createAuthService(deps: AuthServiceDeps) {
   return {
     async login({ username, password }: Credentials): Promise<User> {
       const result = await deps.authentication.authenticate(username, password);
+
       if (!result.ok) {
         throw unauthenticated(result.reason);
       }
@@ -43,5 +44,3 @@ export function createAuthService(deps: AuthServiceDeps) {
     },
   };
 }
-
-export type AuthService = ReturnType<typeof createAuthService>;

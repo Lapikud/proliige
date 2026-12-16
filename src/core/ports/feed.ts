@@ -6,6 +6,7 @@ export interface FeedRepository {
     limit: number;
     categoryId?: string | null;
     authorId?: string | null;
+    postId?: string;
     includeExcludedAuthor: boolean;
     includeHidden: boolean;
     viewerId: string | null;

@@ -7,6 +7,7 @@ import {
   createTaskSchema,
   moveTasksSchema,
   removeTaskSchema,
+  setPinnedTimesSchema,
   setTasksArchivedSchema,
   suggestionSchema,
   undoMoveTasksSchema,
@@ -29,6 +30,14 @@ export const updateTaskAction = action(
     await taskService.updateTask(user, taskId, task);
   },
   { revalidate },
+);
+
+export const setPinnedTimesAction = action(
+  setPinnedTimesSchema,
+  async (user, { taskId, times }) => {
+    await taskService.setPinnedTimes(user, taskId, times);
+  },
+  { revalidate: ["/tasks"] },
 );
 
 export const suggestTaskAction = action(

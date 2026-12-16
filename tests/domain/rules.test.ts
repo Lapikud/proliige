@@ -20,11 +20,11 @@ import type { User } from "~/domain/user";
 
 const person = (id: string, roles: User["roles"]): User => ({
   id,
+  roles,
   ipaUniqueId: `ipa-${id}`,
   uid: id,
   displayName: id,
   excluded: false,
-  roles,
 });
 
 const visitor = null;
@@ -73,12 +73,12 @@ describe("userCanDeleteComment", () => {
   });
 });
 
-describe("userCanViewPhoto", () => {
-  const proof = (onFeed: boolean) => ({
-    userId: alice.id,
-    onFeed,
-  });
+const proof = (onFeed: boolean) => ({
+  userId: alice.id,
+  onFeed,
+});
 
+describe("userCanViewPhoto", () => {
   it("makes photos on the feed public, visitors included", () => {
     expect(userCanViewPhoto(visitor, proof(true))).toBe(true);
     expect(userCanViewPhoto(bob, proof(true))).toBe(true);
@@ -117,6 +117,7 @@ describe("isOnFeed", () => {
         shown,
       ),
     ).toBe(false);
+
     expect(
       isOnFeed(
         {
@@ -126,6 +127,7 @@ describe("isOnFeed", () => {
         shown,
       ),
     ).toBe(false);
+
     expect(
       isOnFeed(
         {
@@ -135,6 +137,7 @@ describe("isOnFeed", () => {
         shown,
       ),
     ).toBe(false);
+
     expect(
       isOnFeed(
         {

@@ -8,6 +8,7 @@ import { loginSchema, logoutSchema } from "./schema";
 
 export const loginAction = action(loginSchema, async (_user, credentials) => {
   const user = await authService.login(credentials);
+
   redirect(startPageFor(user));
 });
 

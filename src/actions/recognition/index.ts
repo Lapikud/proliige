@@ -13,13 +13,13 @@ import {
 export const createRecognitionBadgeAction = action(
   createRecognitionBadgeSchema,
   (user, input) => recognitionService.createBadge(user, input),
-  { revalidate: ["/admin/tasks"] },
+  { revalidate: ["/admin/badges"] },
 );
 
 export const publishRecognitionAction = action(
   publishRecognitionSchema,
   async (user, input) => recognitionService.publish(user, input),
-  { revalidate: ["/", "/admin/tasks", "/users"] },
+  { revalidate: ["/", "/admin/contributions", "/users"] },
 );
 
 const moderated = ["/", "/api/feed", "/api/leaderboard", "/users"];

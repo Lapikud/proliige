@@ -14,11 +14,14 @@ import { createUserRepository } from "~/infra/db/user/repo";
 import { connect, seedUsers, truncateAll } from "./helpers";
 import { first as firstRow } from "../support";
 
+const firstAward = "2026-10-01T09:00:00Z";
+
 const { client, db } = connect();
 const categories = createCategoryRepository(db);
 const tasks = createTaskRepository(db);
 const users = createUserRepository(db);
 const removalTime = new Date("2026-10-16T12:00:00Z");
+
 const taskService = createTaskService({
   tasks,
   clock: { now: () => removalTime },
@@ -26,8 +29,8 @@ const taskService = createTaskService({
 
 const taskInput = (categoryId: string, title: string) => ({
   title,
-  description: "",
   categoryId,
+  description: "",
   points: 5,
   policy: "one_per_user" as const,
   cooldownSeconds: 0,
@@ -39,20 +42,24 @@ const taskInput = (categoryId: string, title: string) => ({
 
 async function setup() {
   const people = await seedUsers(users);
+
   const source = await categories.create({
     name: "Source",
     slug: "source",
   });
+
   const destination = await categories.create({
     name: "Destination",
     slug: "destination",
   });
+
   const first = await tasks.create({
     ...taskInput(source.id, "First"),
     cooldownSeconds: null,
     photoInstructions: null,
     textRequired: false,
   });
+
   const second = await tasks.create({
     ...taskInput(source.id, "Second"),
     cooldownSeconds: null,
@@ -80,6 +87,7 @@ beforeEach(async () => {
 describe("task removal", () => {
   it("closes pending proofs and reverses exact approved credits atomically", async () => {
     const { admin, alice, first } = await setup();
+
     const pending = firstRow(
       await db
         .insert(proofs)
@@ -91,6 +99,7 @@ describe("task removal", () => {
         })
         .returning(),
     );
+
     const approved = firstRow(
       await db
         .insert(proofs)
@@ -102,7 +111,9 @@ describe("task removal", () => {
         })
         .returning(),
     );
-    const awardedAt = new Date("2026-10-01T09:00:00Z");
+
+    const awardedAt = new Date(firstAward);
+
     const credit = firstRow(
       await db
         .insert(pointsLedger)
@@ -122,9 +133,15 @@ describe("task removal", () => {
       removedAt: removalTime,
       removedBy: admin.id,
     });
+
     expect(await tasks.findDetail(first.id, alice.id)).toBeNull();
-    expect((await tasks.listActive(alice.id)).some(({ task }) => task.id === first.id)).toBe(false);
-    expect((await tasks.listAll()).some(({ task }) => task.id === first.id)).toBe(true);
+    const active = await tasks.listActive(alice.id);
+
+    expect(active.some(({ task }) => task.id === first.id)).toBe(false);
+    const all = await tasks.listAll();
+
+    expect(all.some(({ task }) => task.id === first.id)).toBe(true);
+
     expect(await db.select().from(proofs).where(eq(proofs.id, pending.id))).toMatchObject([
       {
         status: "rejected",
@@ -133,25 +150,31 @@ describe("task removal", () => {
         reviewedAt: removalTime,
       },
     ]);
+
     expect(await db.select().from(proofs).where(eq(proofs.id, approved.id))).toMatchObject([
       { status: "approved" },
     ]);
+
     const ledger = await db
       .select()
       .from(pointsLedger)
       .where(eq(pointsLedger.proofId, approved.id));
+
     expect(ledger).toHaveLength(2);
     expect(ledger.find((entry) => entry.id === credit.id)).toBeDefined();
+
     expect(ledger.find((entry) => entry.reversalOf === credit.id)).toMatchObject({
-      points: -9,
       awardedAt,
+      points: -9,
       createdAt: removalTime,
     });
   });
 
   it("removes an empty task and audits zero-point credits without changing the total", async () => {
     const { admin, alice, first, second } = await setup();
+
     await taskService.removeTask(admin, first.id);
+
     const proof = firstRow(
       await db
         .insert(proofs)
@@ -163,6 +186,7 @@ describe("task removal", () => {
         })
         .returning(),
     );
+
     await db.insert(pointsLedger).values({
       userId: alice.id,
       proofId: proof.id,
@@ -175,6 +199,7 @@ describe("task removal", () => {
       .select()
       .from(pointsLedger)
       .where(eq(pointsLedger.proofId, proof.id));
+
     expect(zeroPointLedger).toHaveLength(2);
     expect(zeroPointLedger.find((entry) => entry.reversalOf !== null)?.points).toBe(0);
     expect(await tasks.findById(first.id)).toMatchObject({ removedBy: admin.id });
@@ -182,16 +207,21 @@ describe("task removal", () => {
 
   it("refuses edits and archive changes after removal", async () => {
     const { admin, source, destination, first } = await setup();
+
     await taskService.removeTask(admin, first.id);
+
     await expect(
       taskService.updateTask(admin, first.id, taskInput(source.id, "Changed")),
     ).rejects.toMatchObject({ code: "CONFLICT" });
+
     await expect(taskService.moveTasks(admin, [first.id], destination.id)).rejects.toMatchObject({
       code: "CONFLICT",
     });
+
     await expect(taskService.archiveTask(admin, first.id, true)).rejects.toMatchObject({
       code: "CONFLICT",
     });
+
     await expect(taskService.archiveTask(admin, first.id, false)).rejects.toMatchObject({
       code: "CONFLICT",
     });
@@ -201,6 +231,7 @@ describe("task removal", () => {
 describe("task completion policy", () => {
   it("allows switching to a single winner after two users have completed the task", async () => {
     const { admin, alice, bob, source, first } = await setup();
+
     const previousProofs = await db
       .insert(proofs)
       .values(
@@ -222,6 +253,7 @@ describe("task completion policy", () => {
 
     expect(await tasks.findById(first.id)).toMatchObject({ policy: "single_winner" });
     const savedProofs = await db.select().from(proofs).where(eq(proofs.taskId, first.id));
+
     expect(savedProofs).toHaveLength(2);
     expect(savedProofs).toEqual(expect.arrayContaining(previousProofs));
   });
@@ -229,11 +261,13 @@ describe("task completion policy", () => {
   it("keeps the original policy on pending proofs and uses the new policy on submission", async () => {
     const { admin, alice, bob, source, first } = await setup();
     const proofRepository = createProofRepository(db);
+
     const submission = {
       taskId: first.id,
       photos: [],
       now: removalTime,
     };
+
     const before = await proofRepository.createPendingProof({
       ...submission,
       userId: alice.id,
@@ -248,12 +282,14 @@ describe("task completion policy", () => {
       ...submission,
       userId: bob.id,
     });
+
     expect(await db.select().from(proofs).where(eq(proofs.id, before.id))).toMatchObject([
       {
         policy: "one_per_user",
         status: "pending",
       },
     ]);
+
     expect(await db.select().from(proofs).where(eq(proofs.id, after.id))).toMatchObject([
       {
         policy: "repeatable",
@@ -266,6 +302,7 @@ describe("task completion policy", () => {
 describe("task points", () => {
   it("blocks old review writes while the backfill transaction is open", async () => {
     const { alice, first } = await setup();
+
     const [proof] = await db
       .insert(proofs)
       .values({
@@ -275,17 +312,23 @@ describe("task points", () => {
         status: "pending",
       })
       .returning();
-    if (!proof) throw new Error("Expected a proof");
+
+    if (!proof) {
+      throw new Error("Expected a proof");
+    }
 
     const migration = await readFile("migrations/0009_recalculate_task_points.sql", "utf8");
     const ready = Promise.withResolvers<undefined>();
     const release = Promise.withResolvers<undefined>();
+
     const backfill = client.begin(async (tx) => {
       await tx.unsafe(migration);
       ready.resolve(undefined);
       await release.promise;
     });
+
     await ready.promise;
+
     try {
       await expect(
         client.begin(async (tx) => {
@@ -301,7 +344,8 @@ describe("task points", () => {
 
   it("backfills existing approved credits once without restoring taken-back points", async () => {
     const { alice, bob, first } = await setup();
-    const awardedAt = new Date("2026-10-01T09:00:00Z");
+    const awardedAt = new Date(firstAward);
+
     const [approved, reversed] = await db
       .insert(proofs)
       .values([
@@ -319,13 +363,18 @@ describe("task points", () => {
         },
       ])
       .returning();
-    if (!approved || !reversed) throw new Error("Expected two proofs");
+
+    if (!approved || !reversed) {
+      throw new Error("Expected two proofs");
+    }
+
     await db.insert(pointsLedger).values({
       userId: alice.id,
       proofId: approved.id,
       points: 5,
       awardedAt,
     });
+
     const [oldCredit] = await db
       .insert(pointsLedger)
       .values({
@@ -335,17 +384,23 @@ describe("task points", () => {
         awardedAt,
       })
       .returning();
-    if (!oldCredit) throw new Error("Expected a credit");
+
+    if (!oldCredit) {
+      throw new Error("Expected a credit");
+    }
+
     await db.insert(pointsLedger).values({
+      awardedAt,
       userId: bob.id,
       proofId: reversed.id,
       points: -5,
-      awardedAt,
       reversalOf: oldCredit.id,
     });
+
     await db.update(taskTable).set({ points: 8 }).where(eq(taskTable.id, first.id));
 
     const migration = await readFile("migrations/0009_recalculate_task_points.sql", "utf8");
+
     await client.unsafe(migration);
     await client.unsafe(migration);
 
@@ -353,26 +408,32 @@ describe("task points", () => {
       .select()
       .from(pointsLedger)
       .where(eq(pointsLedger.proofId, approved.id));
+
     expect(credits).toMatchObject([
       {
         points: 8,
         awardedAt,
       },
     ]);
+
     const reversedEntries = await db
       .select()
       .from(pointsLedger)
       .where(eq(pointsLedger.proofId, reversed.id));
+
     expect(reversedEntries.map((entry) => entry.points).sort((a, b) => a - b)).toEqual([-5, 5]);
+
     const october = await createLeaderboardRepository(db).leaderboard({
       since: new Date("2026-10-01T00:00:00Z"),
     });
+
     expect(october.find((row) => row.user.id === alice.id)?.totalPoints).toBe(8);
   });
 
   it("updates earlier approved points in their original month without restoring reversed points", async () => {
     const { admin, alice, bob, source, first } = await setup();
-    const awardedAt = new Date("2026-10-01T09:00:00Z");
+    const awardedAt = new Date(firstAward);
+
     const [approved, reversed] = await db
       .insert(proofs)
       .values([
@@ -390,13 +451,18 @@ describe("task points", () => {
         },
       ])
       .returning();
-    if (!approved || !reversed) throw new Error("Expected two proofs");
+
+    if (!approved || !reversed) {
+      throw new Error("Expected two proofs");
+    }
+
     await db.insert(pointsLedger).values({
       userId: alice.id,
       proofId: approved.id,
       points: 5,
       awardedAt,
     });
+
     const [oldCredit] = await db
       .insert(pointsLedger)
       .values({
@@ -406,42 +472,55 @@ describe("task points", () => {
         awardedAt,
       })
       .returning();
-    if (!oldCredit) throw new Error("Expected a credit");
+
+    if (!oldCredit) {
+      throw new Error("Expected a credit");
+    }
+
     await db.insert(pointsLedger).values({
+      awardedAt,
       userId: bob.id,
       proofId: reversed.id,
       points: -5,
-      awardedAt,
       reversalOf: oldCredit.id,
     });
 
     const leaderboard = createLeaderboardRepository(db);
-    for (const points of [8, 3]) {
-      await taskService.updateTask(admin, first.id, {
-        ...taskInput(source.id, "First"),
-        points,
-      });
-      const credits = await db
-        .select()
-        .from(pointsLedger)
-        .where(eq(pointsLedger.proofId, approved.id));
-      expect(credits).toMatchObject([
-        {
+
+    await Array.fromAsync(
+      [8, 3].values().map(async (points) => {
+        await taskService.updateTask(admin, first.id, {
+          ...taskInput(source.id, "First"),
           points,
-          awardedAt,
-        },
-      ]);
-      const reversedEntries = await db
-        .select()
-        .from(pointsLedger)
-        .where(eq(pointsLedger.proofId, reversed.id));
-      expect(reversedEntries.map((entry) => entry.points).sort((a, b) => a - b)).toEqual([-5, 5]);
-      const october = await leaderboard.leaderboard({ since: new Date("2026-10-01T00:00:00Z") });
-      expect(october.find((row) => row.user.id === alice.id)?.totalPoints).toBe(points);
-      expect(await leaderboard.leaderboard({ since: new Date("2026-11-01T00:00:00Z") })).toEqual(
-        [],
-      );
-    }
+        });
+
+        const credits = await db
+          .select()
+          .from(pointsLedger)
+          .where(eq(pointsLedger.proofId, approved.id));
+
+        expect(credits).toMatchObject([
+          {
+            points,
+            awardedAt,
+          },
+        ]);
+
+        const reversedEntries = await db
+          .select()
+          .from(pointsLedger)
+          .where(eq(pointsLedger.proofId, reversed.id));
+
+        expect(reversedEntries.map((entry) => entry.points).sort((a, b) => a - b)).toEqual([-5, 5]);
+        const october = await leaderboard.leaderboard({ since: new Date("2026-10-01T00:00:00Z") });
+
+        expect(october.find((row) => row.user.id === alice.id)?.totalPoints).toBe(points);
+
+        expect(await leaderboard.leaderboard({ since: new Date("2026-11-01T00:00:00Z") })).toEqual(
+          [],
+        );
+      }),
+    );
   });
 });
 
@@ -465,20 +544,25 @@ describe("bulk task management", () => {
         toCategoryId: destination.id,
       },
     ]);
+
     expect(noOpMoves).toEqual([]);
+
     expect(await tasks.findById(first.id)).toMatchObject({
       categoryId: destination.id,
       updatedAt: beforeNoOp?.updatedAt,
     });
+
     expect(await tasks.findById(second.id)).toMatchObject({ categoryId: destination.id });
   });
 
   it("undoes a bulk move to each task's original category", async () => {
     const { admin, source, destination, first, second } = await setup();
+
     const otherSource = await categories.create({
       name: "Other source",
       slug: "other-source",
     });
+
     await tasks.moveMany([second.id], otherSource.id);
     const moves = await taskService.moveTasks(admin, [first.id, second.id], destination.id);
 
@@ -491,25 +575,30 @@ describe("bulk task management", () => {
   it("rejects a stale bulk-move undo atomically", async () => {
     const { admin, source, destination, first, second } = await setup();
     const moves = await taskService.moveTasks(admin, [first.id, second.id], destination.id);
+
     await tasks.moveMany([second.id], source.id);
 
     await expect(taskService.undoMoveTasks(admin, moves)).rejects.toMatchObject({
       code: "CONFLICT",
     });
+
     expect(await tasks.findById(first.id)).toMatchObject({ categoryId: destination.id });
     expect(await tasks.findById(second.id)).toMatchObject({ categoryId: source.id });
   });
 
   it("archives only newly archived IDs and can reactivate the returned IDs", async () => {
     const { admin, first, second } = await setup();
+
     await tasks.setArchived(second.id, true);
 
     const archivedIds = await taskService.setTasksArchived(admin, [first.id, second.id], true);
+
     await taskService.setTasksArchived(admin, archivedIds, false);
 
     expect(archivedIds).toEqual([first.id]);
     expect(await tasks.findById(first.id)).toMatchObject({ archivedAt: null });
     const reactivatedTask = await tasks.findById(second.id);
+
     expect(reactivatedTask?.archivedAt).toBeInstanceOf(Date);
   });
 
@@ -522,12 +611,14 @@ describe("bulk task management", () => {
         categoryId: source.id,
       }).success,
     ).toBe(false);
+
     expect(
       moveTasksSchema.safeParse({
         taskIds: [first.id, first.id],
         categoryId: source.id,
       }).success,
     ).toBe(false);
+
     expect(
       setTasksArchivedSchema.safeParse({
         taskIds: ["not-a-uuid"],
@@ -539,11 +630,13 @@ describe("bulk task management", () => {
   it("rejects undo with a conflict when the original category was deleted", async () => {
     const { admin, source, destination, first, second } = await setup();
     const moves = await taskService.moveTasks(admin, [first.id, second.id], destination.id);
+
     await categories.delete(source.id);
 
     await expect(taskService.undoMoveTasks(admin, moves)).rejects.toMatchObject({
       code: "CONFLICT",
     });
+
     expect(await tasks.findById(first.id)).toMatchObject({ categoryId: destination.id });
   });
 
@@ -554,9 +647,11 @@ describe("bulk task management", () => {
     await expect(
       taskService.moveTasks(admin, [first.id, missingId], destination.id),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
+
     await expect(
       taskService.moveTasks(admin, [first.id, second.id], missingId),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
+
     await expect(
       taskService.setTasksArchived(admin, [first.id, missingId], true),
     ).rejects.toMatchObject({
@@ -567,6 +662,7 @@ describe("bulk task management", () => {
       categoryId: source.id,
       archivedAt: null,
     });
+
     expect(await tasks.findById(second.id)).toMatchObject({
       categoryId: source.id,
       archivedAt: null,
@@ -577,18 +673,23 @@ describe("bulk task management", () => {
     const { admin, alice, source, destination, first } = await setup();
 
     const moves = await taskService.moveTasks(admin, [first.id], destination.id);
+
     await expect(taskService.moveTasks(alice, [first.id], source.id)).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
+
     await expect(taskService.undoMoveTasks(alice, moves)).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
+
     await expect(taskService.setTasksArchived(alice, [first.id], true)).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
+
     await expect(taskService.setTasksArchived(null, [first.id], false)).rejects.toMatchObject({
       code: "UNAUTHENTICATED",
     });
+
     expect(await tasks.findById(first.id)).toMatchObject({
       categoryId: destination.id,
       archivedAt: null,

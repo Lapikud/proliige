@@ -1,6 +1,12 @@
+import { z } from "zod";
 import type { PublicUserView } from "./user";
 
 export const recognitionFilter = "recognitions";
+
+const feedCategory = z.union([z.literal(recognitionFilter), z.uuid()]);
+
+export const readFeedCategory = (value: unknown): string | null =>
+  feedCategory.safeParse(value).data ?? null;
 
 export interface PostRef {
   readonly kind: "proof" | "recognition";
@@ -66,11 +72,14 @@ export function decodeFeedCursor(raw: string | null | undefined): FeedCursor | n
   if (!raw) {
     return null;
   }
+
   try {
     const [iso, proofId] = Buffer.from(raw, "base64url").toString("utf8").split("|");
-    if (!iso || !proofId) {
+
+    if (!iso || !proofId || !z.uuid().safeParse(proofId).success) {
       return null;
     }
+
     const approvedAt = new Date(iso);
 
     return Number.isNaN(approvedAt.getTime())

@@ -37,6 +37,23 @@ export interface Task {
   readonly updatedAt: Date;
 }
 
-export function isArchived(task: Pick<Task, "archivedAt">): boolean {
-  return task.archivedAt !== null;
+export const maxPinnedTimes = 99;
+
+export interface RepeatPlan {
+  readonly times: number;
+  readonly points: number;
+  readonly waitSeconds: number;
+}
+
+export function planRepeats(
+  { points, policy, cooldownSeconds }: Pick<Task, "points" | "policy" | "cooldownSeconds">,
+  pinnedTimes: number,
+): RepeatPlan {
+  const times = policy === "repeatable" ? Math.max(1, pinnedTimes) : 1;
+
+  return {
+    times,
+    points: points * times,
+    waitSeconds: (cooldownSeconds ?? 0) * (times - 1),
+  };
 }

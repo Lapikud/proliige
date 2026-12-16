@@ -24,11 +24,7 @@ interface LogEntry {
 let fileFailureReported = false;
 
 function configuredLevel(): LogLevel {
-  const configured = process.env.LOG_LEVEL;
-
-  return configured && logLevels.includes(configured as LogLevel)
-    ? (configured as LogLevel)
-    : env.LOG_LEVEL;
+  return logLevels.find((level) => level === process.env.LOG_LEVEL) ?? env.LOG_LEVEL;
 }
 
 function logFile(): string | undefined {
@@ -41,6 +37,7 @@ function logFile(): string | undefined {
 
 function writeEntry(entry: LogEntry): void {
   const line = `${JSON.stringify(entry)}\n`;
+
   if (entry.level === "error") {
     console.error(line.trimEnd());
   } else if (entry.level === "warn") {
@@ -50,14 +47,17 @@ function writeEntry(entry: LogEntry): void {
   }
 
   const file = logFile();
+
   if (!file) {
     return;
   }
+
   void mkdir(dirname(file), { recursive: true })
     .then(() => appendFile(file, line, "utf8"))
     .catch((error: unknown) => {
       if (!fileFailureReported) {
         fileFailureReported = true;
+
         console.error(
           JSON.stringify({
             timestamp: new Date().toISOString(),
@@ -74,6 +74,7 @@ function write(level: LogLevel, message: string, context?: LogContext, error?: u
   if (levelWeight(level) < levelWeight(configuredLevel())) {
     return;
   }
+
   const entry: LogEntry = {
     timestamp: new Date().toISOString(),
     level,
@@ -82,6 +83,7 @@ function write(level: LogLevel, message: string, context?: LogContext, error?: u
     ...(context === undefined ? {} : { context: sanitizeLogData(context) }),
     ...(error === undefined ? {} : { error: sanitizeLogData(serializeError(error)) }),
   };
+
   writeEntry(entry);
 }
 

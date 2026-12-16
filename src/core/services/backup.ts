@@ -17,36 +17,47 @@ export interface BackupOutcome {
 }
 
 export function createBackupService({ log, storage, destination, clock }: Deps) {
-  return {
-    async backUpPhotos(): Promise<BackupOutcome> {
-      let copied = 0;
-      let missing = 0;
-
-      let batch = await log.photosToBackUp(BATCH_SIZE);
-      while (batch.length > 0) {
-        for (const objectKey of batch) {
-          if ((await storage.stat(objectKey)) === null) {
-            await log.recordMissing(objectKey, clock.now());
-            missing += 1;
-            continue;
-          }
-          const { stream } = await storage.getStream(objectKey);
-          await destination.upload(
-            objectKey,
-            new Uint8Array(await new Response(stream).arrayBuffer()),
-          );
-          await log.recordBackedUp(objectKey, clock.now());
-          copied += 1;
-        }
-        batch = await log.photosToBackUp(BATCH_SIZE);
-      }
+  const backUp = async (objectKey: string): Promise<BackupOutcome> => {
+    if ((await storage.stat(objectKey)) === null) {
+      await log.recordMissing(objectKey, clock.now());
 
       return {
-        copied,
-        missing,
+        copied: 0,
+        missing: 1,
       };
-    },
+    }
+
+    const { stream } = await storage.getStream(objectKey);
+
+    await destination.upload(objectKey, new Uint8Array(await new Response(stream).arrayBuffer()));
+    await log.recordBackedUp(objectKey, clock.now());
+
+    return {
+      copied: 1,
+      missing: 0,
+    };
+  };
+
+  const backUpRest = async (done: BackupOutcome): Promise<BackupOutcome> => {
+    const batch = await log.photosToBackUp(BATCH_SIZE);
+
+    if (batch.length === 0) {
+      return done;
+    }
+
+    const outcomes = await Array.fromAsync(batch.values().map(backUp));
+
+    return backUpRest({
+      copied: done.copied + outcomes.filter(({ copied }) => copied > 0).length,
+      missing: done.missing + outcomes.filter(({ missing }) => missing > 0).length,
+    });
+  };
+
+  return {
+    backUpPhotos: () =>
+      backUpRest({
+        copied: 0,
+        missing: 0,
+      }),
   };
 }
-
-export type BackupService = ReturnType<typeof createBackupService>;

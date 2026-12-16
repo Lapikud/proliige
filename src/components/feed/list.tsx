@@ -6,7 +6,7 @@ import { Button } from "../ui/button";
 import { EmptyState, ErrorState } from "../ui/feedback";
 import { FeedCard } from "./card";
 import { RecognitionCard } from "./recognitionCard";
-import type { FeedEntryView } from "./model";
+import { feedPageSchema, type FeedEntryView } from "~/lib/feedView";
 
 interface Props {
   initialEntries: Array<FeedEntryView>;
@@ -18,11 +18,6 @@ interface Props {
   categoryId: string | null;
   categoryName: string | null;
   leaderId: string | null;
-}
-
-interface FeedPage {
-  entries: Array<FeedEntryView>;
-  nextCursor: string | null;
 }
 
 export const FeedList: FC<Props> = ({
@@ -48,16 +43,21 @@ export const FeedList: FC<Props> = ({
       if (loadingRef.current) {
         return;
       }
+
       loadingRef.current = true;
 
       startLoading(async () => {
         setError(null);
+
         try {
           const response = await fetch(feedUrl(from, categoryId));
+
           if (!response.ok) {
             throw new Error("Could not load more entries.");
           }
-          const page = (await response.json()) as FeedPage;
+
+          const page = feedPageSchema.parse(await response.json());
+
           setEntries((current) => [...current, ...page.entries]);
           setCursor(page.nextCursor);
         } catch {
@@ -72,8 +72,9 @@ export const FeedList: FC<Props> = ({
 
   useEffect(() => {
     const target = loadMoreRef.current;
+
     if (!target || !cursor || error) {
-      return;
+      return undefined;
     }
 
     const observer = new IntersectionObserver(
@@ -84,6 +85,7 @@ export const FeedList: FC<Props> = ({
       },
       { rootMargin: "400px 0px" },
     );
+
     observer.observe(target);
 
     return () => {
@@ -152,13 +154,15 @@ export const FeedList: FC<Props> = ({
         </ErrorState>
       )}
 
+      {!cursor && entries.length > 0 && (
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          You&rsquo;re all caught up.
+        </p>
+      )}
+
       {cursor && !error && (
         <div ref={loadMoreRef} className="flex min-h-16 items-center justify-center">
-          {loading && (
-            <span role="status" className="text-sm text-muted-foreground">
-              Loading more…
-            </span>
-          )}
+          {loading && <output className="text-sm text-muted-foreground">Loading more…</output>}
         </div>
       )}
     </div>
@@ -167,6 +171,7 @@ export const FeedList: FC<Props> = ({
 
 function feedUrl(cursor: string, categoryId: string | null): string {
   const params = new URLSearchParams({ cursor });
+
   if (categoryId) {
     params.set("category", categoryId);
   }

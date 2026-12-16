@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { LoginForm } from "~/components/auth/loginForm";
+import { LoginForm } from "./(streamed)/(public)/login/_components/form";
 import { StatusPage } from "~/components/ui/feedback";
 
 const Unauthorized: FC = () => (

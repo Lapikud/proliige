@@ -21,6 +21,7 @@ export const PhotoCarousel: FC<Props> = ({ urls, alt, onOpen }) => {
 
   const showPhoto = (index: number) => {
     const element = track.current;
+
     element?.scrollTo({
       left: index * element.clientWidth,
       behavior: "smooth",
@@ -29,6 +30,7 @@ export const PhotoCarousel: FC<Props> = ({ urls, alt, onOpen }) => {
 
   const followScroll = () => {
     const element = track.current;
+
     if (element) {
       setCurrent(Math.round(element.scrollLeft / element.clientWidth));
     }
@@ -39,7 +41,7 @@ export const PhotoCarousel: FC<Props> = ({ urls, alt, onOpen }) => {
       <ul
         ref={track}
         onScroll={followScroll}
-        className="flex snap-x snap-mandatory [scrollbar-width:none] list-none overflow-x-auto p-0"
+        className="flex snap-x snap-mandatory scrollbar-none list-none overflow-x-auto p-0"
       >
         {urls.map((url, index) => (
           <li key={url} className="w-full shrink-0 snap-center">
@@ -49,7 +51,7 @@ export const PhotoCarousel: FC<Props> = ({ urls, alt, onOpen }) => {
               onClick={() => {
                 onOpen(index);
               }}
-              className="block w-full bg-photo-placeholder focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+              className="block w-full bg-photo-placeholder focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             >
               <Image
                 src={url}

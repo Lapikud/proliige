@@ -9,6 +9,7 @@ export interface TaskListItem {
   readonly userCooldownUntil: Date | null;
 
   readonly takenByAnother: boolean;
+  readonly pinnedTimes: number;
 }
 
 export interface TaskMove {
@@ -18,7 +19,7 @@ export interface TaskMove {
 }
 
 export interface TaskRepository {
-  listActive(userId: string | null): Promise<Array<TaskListItem>>;
+  listActive(userId: string): Promise<Array<TaskListItem>>;
   listAll(): Promise<
     Array<{
       task: Task;
@@ -27,7 +28,9 @@ export interface TaskRepository {
     }>
   >;
   findById(id: string): Promise<Task | null>;
-  findDetail(id: string, userId: string | null): Promise<TaskListItem | null>;
+  findOwn(id: string): Promise<Task | null>;
+  findDetail(id: string, userId: string): Promise<TaskListItem | null>;
+  setPinnedTimes(input: { taskId: string; userId: string; times: number }): Promise<void>;
   create(input: NewTaskInput): Promise<Task>;
   update(id: string, input: NewTaskInput): Promise<Task>;
   setArchived(id: string, archived: boolean): Promise<Task>;

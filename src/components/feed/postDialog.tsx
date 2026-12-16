@@ -9,7 +9,7 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from "../ui/dialog";
 import { CommentForm } from "./commentForm";
 import { CommentSection } from "./commentSection";
 import { LikeButton } from "./likeButton";
-import type { FeedEntryView } from "./model";
+import type { FeedEntryView } from "~/lib/feedView";
 import { PostHeader } from "./postHeader";
 import { SignInPrompt } from "./signInPrompt";
 import type { Post } from "./usePost";
@@ -18,14 +18,24 @@ interface Props {
   entry: FeedEntryView;
   post: Post;
   canReact: boolean;
+  readOnly?: boolean;
   title: string;
   subtitle?: ReactNode;
   children: ReactNode;
 }
 
-export const PostDialog: FC<Props> = ({ entry, post, canReact, title, subtitle, children }) => {
+export const PostDialog: FC<Props> = ({
+  entry,
+  post,
+  canReact,
+  readOnly = false,
+  title,
+  subtitle,
+  children,
+}) => {
   const close = useRef<HTMLButtonElement>(null);
   const hasPhotos = entry.photoUrls.length > 0;
+
   const viewer = (className: string) => (
     <PhotoViewer
       urls={entry.photoUrls}
@@ -78,30 +88,36 @@ export const PostDialog: FC<Props> = ({ entry, post, canReact, title, subtitle, 
             <PostHeader entry={entry} subtitle={subtitle} className="pr-14" />
             <div className="flex min-w-0 flex-col gap-3 px-4 pb-4">
               {children}
-              <section aria-label="Comments" className="flex flex-col gap-3 pt-1">
-                <CommentSection
-                  proofId={entry.proofId}
-                  canReact={canReact}
-                  section={post.comments}
-                  hideForm
-                />
-              </section>
+              {readOnly ? (
+                <p className="text-sm text-muted-foreground">This post is not on the feed.</p>
+              ) : (
+                <section aria-label="Comments" className="flex flex-col gap-3 pt-1">
+                  <CommentSection
+                    proofId={entry.proofId}
+                    canReact={canReact}
+                    section={post.comments}
+                    hideForm
+                  />
+                </section>
+              )}
             </div>
           </div>
-          <footer className="flex flex-col gap-2 bg-muted/50 px-4 pt-1 pb-3">
-            <div className="-mx-2 flex items-center gap-1">
-              <LikeButton like={post.like} disabled={!canReact} />
-              <span className="inline-flex items-center gap-1.5 px-2 text-sm text-muted-foreground">
-                <MessageCircle aria-hidden="true" className="size-4" />
-                <span className="tabular-nums">{post.comments.count}</span> comments
-              </span>
-            </div>
-            {canReact ? (
-              <CommentForm proofId={entry.proofId} onPosted={post.comments.onPosted} compact />
-            ) : (
-              <SignInPrompt />
-            )}
-          </footer>
+          {!readOnly && (
+            <footer className="flex flex-col gap-2 bg-muted/50 px-4 pt-1 pb-3">
+              <div className="-mx-2 flex items-center gap-1">
+                <LikeButton like={post.like} disabled={!canReact} />
+                <span className="inline-flex items-center gap-1.5 px-2 text-sm text-muted-foreground">
+                  <MessageCircle aria-hidden="true" className="size-4" />
+                  <span className="tabular-nums">{post.comments.count}</span> comments
+                </span>
+              </div>
+              {canReact ? (
+                <CommentForm proofId={entry.proofId} onPosted={post.comments.onPosted} compact />
+              ) : (
+                <SignInPrompt />
+              )}
+            </footer>
+          )}
         </section>
       </DialogContent>
     </Dialog>

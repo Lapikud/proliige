@@ -43,9 +43,11 @@ export function createWebPush(
       .select()
       .from(pushSubscriptions)
       .where(eq(pushSubscriptions.id, subscriptionId));
+
     if (subscription === undefined) {
       return;
     }
+
     try {
       await webpush.sendNotification(
         {
@@ -64,6 +66,7 @@ export function createWebPush(
 
         return;
       }
+
       throw error;
     }
   }
@@ -73,14 +76,14 @@ export function createWebPush(
 
     async startWorker() {
       const running = await boss();
+
       await ensureQueue(running, PUSH_QUEUE);
+
       await running.work<PushDelivery>(
         PUSH_QUEUE,
         { localConcurrency: PARALLEL_DELIVERIES },
         async (jobs) => {
-          for (const job of jobs) {
-            await deliver(job.data);
-          }
+          await Array.fromAsync(jobs.values().map((job) => deliver(job.data)));
         },
       );
     },
@@ -115,9 +118,11 @@ export function createWebPush(
         const recipients = [
           ...new Set(notifications.map((notification) => notification.recipientUserId)),
         ];
+
         if (recipients.length === 0) {
           return;
         }
+
         const subscriptions = await db
           .select({
             id: pushSubscriptions.id,
@@ -141,10 +146,13 @@ export function createWebPush(
               },
             })),
         );
+
         if (deliveries.length === 0) {
           return;
         }
+
         const running = await boss();
+
         await ensureQueue(running, PUSH_QUEUE);
         await running.insert(PUSH_QUEUE, deliveries);
       } catch (error) {
@@ -165,12 +173,14 @@ export function withPush(notifications: NotificationPort, push: PushPort): Notif
     ...notifications,
     async publish(input) {
       const created = await notifications.publish(input);
+
       await push.send([created]);
 
       return created;
     },
     async publishMany(inputs) {
       const created = await notifications.publishMany(inputs);
+
       await push.send(created);
 
       return created;

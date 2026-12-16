@@ -5,7 +5,7 @@ export const allowedContentTypes = ["image/jpeg", "image/png", "image/webp"] as 
 export type AllowedContentType = (typeof allowedContentTypes)[number];
 
 export function isAllowedContentType(value: string): value is AllowedContentType {
-  return (allowedContentTypes as ReadonlyArray<string>).includes(value);
+  return allowedContentTypes.some((type) => type === value);
 }
 
 export const photoLimits = {

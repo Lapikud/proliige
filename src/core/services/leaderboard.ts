@@ -1,4 +1,4 @@
-import { userCanViewLeaderboard } from "~/domain/rules";
+import { userCanManagePixels, userCanViewLeaderboard } from "~/domain/rules";
 import { guard } from "../guard";
 import type { LeaderboardOptions, LeaderboardRepository } from "../ports/leaderboard";
 
@@ -14,7 +14,9 @@ export function createLeaderboardService({ leaderboard }: Deps) {
         ...options,
       }),
     ),
+
+    listAwards: guard(userCanManagePixels, (_admin, userId: string) =>
+      leaderboard.listAwards(userId),
+    ),
   };
 }
-
-export type LeaderboardService = ReturnType<typeof createLeaderboardService>;

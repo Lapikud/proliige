@@ -29,6 +29,7 @@ async function seed(policy: TaskPolicy) {
       })
       .returning(),
   );
+
   const task = first(
     await db
       .insert(tasks)
@@ -40,6 +41,7 @@ async function seed(policy: TaskPolicy) {
       })
       .returning(),
   );
+
   const [alice, bob] = firstTwo(
     await db
       .insert(users)
@@ -72,6 +74,7 @@ const insertProof = (row: ProofRow) => db.insert(proofs).values(row).returning()
 describe("pending proofs", () => {
   it("refuses a second pending proof by the same user on a task-wide scope", async () => {
     const { task, alice } = await seed("one_per_user");
+
     const row = {
       taskId: task.id,
       userId: alice.id,
@@ -85,6 +88,7 @@ describe("pending proofs", () => {
 
   it("allows pending proofs by different users", async () => {
     const { task, alice, bob } = await seed("one_per_user");
+
     const row = {
       taskId: task.id,
       policy: task.policy,
@@ -95,6 +99,7 @@ describe("pending proofs", () => {
       ...row,
       userId: alice.id,
     });
+
     await expect(
       insertProof({
         ...row,
@@ -107,6 +112,7 @@ describe("pending proofs", () => {
 describe("completion policies", () => {
   it("single_winner: refuses anyone else while a proof is pending", async () => {
     const { task, alice, bob } = await seed("single_winner");
+
     const row = {
       taskId: task.id,
       policy: task.policy,
@@ -117,6 +123,7 @@ describe("completion policies", () => {
       ...row,
       userId: alice.id,
     });
+
     await expect(
       insertProof({
         ...row,
@@ -127,6 +134,7 @@ describe("completion policies", () => {
 
   it("single_winner: frees the task once the pending proof is rejected", async () => {
     const { task, alice, bob } = await seed("single_winner");
+
     const row = {
       taskId: task.id,
       policy: task.policy,
@@ -137,6 +145,7 @@ describe("completion policies", () => {
       userId: alice.id,
       status: "rejected",
     });
+
     await expect(
       insertProof({
         ...row,
@@ -148,6 +157,7 @@ describe("completion policies", () => {
 
   it("one_per_user: refuses a second approved proof", async () => {
     const { task, alice } = await seed("one_per_user");
+
     const row = {
       taskId: task.id,
       userId: alice.id,
@@ -161,6 +171,7 @@ describe("completion policies", () => {
 
   it("repeatable: allows repeated approved proofs", async () => {
     const { task, alice } = await seed("repeatable");
+
     const row = {
       taskId: task.id,
       userId: alice.id,
@@ -176,6 +187,7 @@ describe("completion policies", () => {
 describe("points", () => {
   it("allows one reversal linked to an original credit and preserves removal metadata", async () => {
     const { task, alice } = await seed("one_per_user");
+
     const proof = first(
       await insertProof({
         taskId: task.id,
@@ -184,6 +196,7 @@ describe("points", () => {
         status: "approved",
       }),
     );
+
     const credit = first(
       await db
         .insert(pointsLedger)
@@ -196,6 +209,7 @@ describe("points", () => {
     );
 
     const removedAt = new Date();
+
     const removedTask = first(
       await db
         .update(tasks)
@@ -206,6 +220,7 @@ describe("points", () => {
         .where(eq(tasks.id, task.id))
         .returning(),
     );
+
     expect(removedTask.removedAt).toEqual(removedAt);
 
     const reversal = {
@@ -214,8 +229,10 @@ describe("points", () => {
       points: -5,
       reversalOf: credit.id,
     };
+
     await db.insert(pointsLedger).values(reversal);
     await expect(db.insert(pointsLedger).values(reversal)).rejects.toThrow();
+
     expect(await db.select().from(pointsLedger).where(eq(pointsLedger.id, credit.id))).toHaveLength(
       1,
     );
@@ -223,6 +240,7 @@ describe("points", () => {
 
   it("refuses a second award for the same proof", async () => {
     const { task, alice } = await seed("one_per_user");
+
     const proof = first(
       await insertProof({
         taskId: task.id,
@@ -231,6 +249,7 @@ describe("points", () => {
         status: "approved",
       }),
     );
+
     const award = {
       userId: alice.id,
       proofId: proof.id,

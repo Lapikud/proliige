@@ -40,7 +40,9 @@ To try the app without FreeIPA, set `AUTH_DRIVER=seed` in `.env` and run `pnpm d
 | `pnpm dev`                       | Run the app with hot reload                                     |
 | `pnpm test`                      | Run all tests (uses its own `lapikud_test` database)            |
 | `pnpm typecheck`                 | Check types                                                     |
+| `pnpm test:browser`              | Click through the app in a real browser, with its own database  |
 | `pnpm lint`                      | Check code rules                                                |
+| `pnpm lint:unused`               | Find unused files, exports and packages                         |
 | `pnpm format`                    | Format everything with Prettier                                 |
 | `pnpm build`                     | Production build                                                |
 | `pnpm db:generate <name>`        | Write a named migration after changing a `model.ts`             |
@@ -49,7 +51,9 @@ To try the app without FreeIPA, set `AUTH_DRIVER=seed` in `.env` and run `pnpm d
 | `pnpm db:seed`                   | Fill a local database with seed accounts, tasks and posts       |
 | `pnpm garage:setup [app-origin]` | Prepare Garage: config, layout, bucket, key, CORS               |
 
-Before opening a pull request, run `pnpm format && pnpm lint && pnpm typecheck && pnpm test`. CI runs the same checks, plus a build, on every pull request.
+Before opening a pull request, run `pnpm format && pnpm lint && pnpm lint:unused && pnpm typecheck && pnpm test`. CI runs the same checks, plus the browser tests and a build, on every pull request.
+
+How the app should look is in [docs/design.md](docs/design.md), and which tests to write is in [docs/testing.md](docs/testing.md).
 
 ## Glossary
 
@@ -65,6 +69,7 @@ The same words are used in the code, the database and the screens.
 | **Task**        | Something to do for the club, worth points, in a **category**                                                                                                  |
 | **Suggestion**  | A task a member or pixel proposes; it stays off the task list until an admin publishes it                                                                      |
 | **Own task**    | A task a pixel adds for work they already did, sent with its proof; a reviewer sets points                                                                     |
+| **Pinned task** | A task a pixel keeps in their pinned tasks panel, with how many times they plan to do it if it is repeatable                                                   |
 | **Policy**      | How often a task can be done: once per user, repeatable, first one wins                                                                                        |
 | **Proof**       | What a pixel submits to show they did a task, often with photos                                                                                                |
 | **Reviewer**    | An admin asked to review a proof, like a reviewer on a pull request                                                                                            |
@@ -80,15 +85,15 @@ The same words are used in the code, the database and the screens.
 
 Who can do what:
 
-| Who                 | Can                                                                                                           |
-| ------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Visitor             | Read the feed, the leaderboard and user pages                                                                 |
-| Signed in, no group | Also like, comment, report posts, and get notified of replies                                                 |
-| Member              | Also suggest tasks                                                                                            |
-| Pixel               | Also browse tasks, submit proofs, request reviewers and add own tasks                                         |
-| Admin               | Review proofs, manage tasks and categories, recognize pixels, remove or unapprove posts; never submits proofs |
+| Who                 | Can                                                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Visitor             | Read the feed, the leaderboard and user pages                                                                                                   |
+| Signed in, no group | Also like, comment, report posts, and get notified of replies                                                                                   |
+| Member              | Also suggest tasks                                                                                                                              |
+| Pixel               | Also browse and pin tasks, submit proofs, request reviewers and add own tasks                                                                   |
+| Admin               | Review proofs, manage tasks and categories, see every pixel and their points, recognize pixels, remove or unapprove posts; never submits proofs |
 
-A proof with requested reviewers notifies them; without any, nobody is notified and it simply waits in the review queue. Groups are set in `src/config/access.ts`. Every rule lives in `src/domain/rules.ts`.
+A proof with requested reviewers notifies them; without any, nobody is notified and it simply waits in the review queue. The pixel can request more reviewers from their profile for as long as it waits. Groups are set in `src/config/access.ts`. Every rule lives in `src/domain/rules.ts`.
 
 ## How the code is organised
 
@@ -102,9 +107,11 @@ src/
     services/   One per resource. Each method is wrapped in guard(rule, …), so permissions are never skipped.
   infra/        Implementations of the ports: Drizzle repositories, Garage storage, FreeIPA, Web Push, the job queue.
     index.ts    Builds every adapter and service; the only thing app code imports from infra.
-  app/          Next.js routes only. Pages are grouped by who they are for: (public), (member),
-                (account), admin/. The root holds Next's special files (layout, errors, metadata).
-  components/   UI grouped by feature (feed/, proof/, review/, leaderboard/, profile/…); ui/ holds the basics.
+  app/          Pages, grouped by who they are for: (public), (member), (account), admin/. The root
+                holds Next's special files (layout, errors, metadata).
+    _components/  Next to a page: the parts only that page uses. A page that loads a lot has a data.ts too.
+  components/   What several pages or the whole app use, grouped by feature (feed/, proof/, task/…);
+                ui/ holds the basics.
   actions/      Server actions: what forms submit, one folder per resource.
   lib/          Small shared helpers: server actions, forms, navigation, dates, logging.
   config/       Settings in code: site name and colours, access groups, photo limits, feed paging.
@@ -131,7 +138,7 @@ The user page (`/users/[userId]`) is a small, complete example:
 2. **Port**: the data it needs, here the feed's `authorId` filter in `core/ports/feed.ts`.
 3. **Infra**: the query in `infra/db/feed/repo.ts`.
 4. **Service**: `core/services/user.ts`, registered in `infra/index.ts`.
-5. **Page and components**: `app/(public)/users/[userId]/page.tsx` and `components/profile/`.
+5. **Page and components**: `page.tsx`, `data.ts` and `_components/` in `app/(public)/users/[userId]/`.
 6. **Tests**: rules in `tests/domain/`, queries in `tests/integration/`.
 
 ## Conventions
@@ -149,7 +156,6 @@ The user page (`/users/[userId]`) is a small, complete example:
 - Check permissions with a rule from `domain/rules.ts`. Never check roles directly.
 - Comment only what someone could otherwise break by accident.
 - Let Prettier format the code. It also sorts Tailwind classes.
-- Don't edit `components/ui/chart.tsx` by hand; update it with `npx shadcn add chart`.
 
 ## Configuration notes
 

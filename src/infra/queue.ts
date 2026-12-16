@@ -5,6 +5,7 @@ export type Boss = () => Promise<PgBoss>;
 
 export function createBoss(databaseUrl: string, logger: Pick<ServerLogger, "error">): Boss {
   const boss = new PgBoss(databaseUrl);
+
   boss.on("error", (error) => {
     logger.error("queue.error", error);
   });

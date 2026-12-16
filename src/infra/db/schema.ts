@@ -7,5 +7,6 @@ export * from "./points/model";
 export * from "./recognition/model";
 export * from "./recognition/badgeModel";
 export * from "./task/model";
+export * from "./task/pinnedModel";
 export * from "./push/model";
 export * from "./backup/model";

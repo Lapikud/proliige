@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { toCommentView } from "~/components/feed/model";
-import { notFound } from "~/domain/errors";
+import { toCommentView } from "~/lib/feedView";
+import { proofNotFound } from "~/domain/errors";
 import { commentService } from "~/infra";
 import { route } from "~/lib/http";
 import { getUser } from "~/lib/user";
@@ -9,7 +9,7 @@ export const GET = route(async (_request, { params }: { params: Promise<{ proofI
   const { proofId } = await params;
 
   if (!z.uuid().safeParse(proofId).success) {
-    throw notFound("That proof does not exist.");
+    throw proofNotFound();
   }
 
   const user = await getUser();

@@ -21,3 +21,9 @@ export const recognitionBadges = pgTable(
     check("recognition_badges_label_nonempty_check", predicate(ne(t.label, ""))),
   ],
 );
+
+export const badgeColumns = {
+  id: recognitionBadges.id,
+  label: recognitionBadges.label,
+  imageUrl: recognitionBadges.imageUrl,
+};

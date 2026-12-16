@@ -1,11 +1,15 @@
 import { and, eq, isNull } from "drizzle-orm";
 import type { ProofRepository } from "~/core/ports/proof";
-import { conflict, notFound } from "~/domain/errors";
+import { conflict, postNotOnFeed } from "~/domain/errors";
+import { isOnFeed } from "~/domain/proof";
 import type { Database } from "../client";
 import { pointsLedger } from "../points/model";
-import { tasks } from "../task/model";
 import { proofReports, proofs } from "./model";
 import { toProof } from "./map";
+import { reverseCredits } from "../points/reversal";
+import { lockTask } from "../task/lock";
+import { lockTaskOfProof, findProof, rejectProof } from "./lock";
+import { hiddenValues } from "../hidden";
 
 type Moderation = Pick<ProofRepository, "setHidden" | "unapprove" | "report" | "dismissReports">;
 
@@ -16,31 +20,27 @@ export function createProofModeration(db: Database): Moderation {
         const [updated] = await tx
           .update(proofs)
           .set(
-            hidden
-              ? {
-                  hiddenAt: now,
-                  hiddenBy,
-                }
-              : {
-                  hiddenAt: null,
-                  hiddenBy: null,
-                },
+            hiddenValues({
+              hidden,
+              hiddenBy,
+              now,
+            }),
           )
           .where(and(eq(proofs.id, proofId), eq(proofs.status, "approved")))
           .returning();
+
         if (updated === undefined) {
-          const [existing] = await tx.select().from(proofs).where(eq(proofs.id, proofId)).limit(1);
-          if (existing === undefined) throw notFound("That proof does not exist.");
+          await findProof(tx, proofId);
+
           throw conflict("Only approved proofs are on the feed.");
         }
+
         if (hidden) {
-          await tx
-            .update(proofReports)
-            .set({
-              resolvedAt: now,
-              resolvedBy: hiddenBy,
-            })
-            .where(and(eq(proofReports.proofId, proofId), isNull(proofReports.resolvedAt)));
+          await resolveReports(tx, {
+            proofId,
+            now,
+            resolvedBy: hiddenBy,
+          });
         }
 
         return toProof(updated);
@@ -49,64 +49,30 @@ export function createProofModeration(db: Database): Moderation {
 
     async unapprove({ proofId, reviewerId, reason, now }) {
       return db.transaction(async (tx) => {
-        const [proof] = await tx
-          .select({ taskId: proofs.taskId })
-          .from(proofs)
-          .where(eq(proofs.id, proofId))
-          .limit(1);
-        if (proof === undefined) throw notFound("That proof does not exist.");
-        await tx
-          .select({ id: tasks.id })
-          .from(tasks)
-          .where(eq(tasks.id, proof.taskId))
-          .for("update")
-          .limit(1);
+        await lockTaskOfProof(tx, proofId);
 
-        const [updated] = await tx
-          .update(proofs)
-          .set({
-            status: "rejected",
-            rejectionReason: reason,
-            reviewedAt: now,
-            reviewedBy: reviewerId,
-          })
-          .where(and(eq(proofs.id, proofId), eq(proofs.status, "approved")))
-          .returning();
+        const updated = await rejectProof(tx, {
+          proofId,
+          reviewerId,
+          reason,
+          now,
+          from: "approved",
+        });
+
         if (updated === undefined) {
-          const [existing] = await tx.select().from(proofs).where(eq(proofs.id, proofId)).limit(1);
-          if (existing === undefined) throw notFound("That proof does not exist.");
-
           return {
-            proof: toProof(existing),
+            proof: toProof(await findProof(tx, proofId)),
             alreadyReviewed: true,
           };
         }
 
-        const [credit] = await tx
-          .select()
-          .from(pointsLedger)
-          .where(and(eq(pointsLedger.proofId, proofId), isNull(pointsLedger.reversalOf)))
-          .limit(1);
-        if (credit !== undefined) {
-          await tx
-            .insert(pointsLedger)
-            .values({
-              userId: credit.userId,
-              proofId,
-              points: -credit.points,
-              awardedAt: credit.awardedAt,
-              createdAt: now,
-              reversalOf: credit.id,
-            })
-            .onConflictDoNothing();
-        }
-        await tx
-          .update(proofReports)
-          .set({
-            resolvedAt: now,
-            resolvedBy: reviewerId,
-          })
-          .where(and(eq(proofReports.proofId, proofId), isNull(proofReports.resolvedAt)));
+        await reverseCredits(tx, eq(pointsLedger.proofId, proofId), now);
+
+        await resolveReports(tx, {
+          proofId,
+          now,
+          resolvedBy: reviewerId,
+        });
 
         return {
           proof: toProof(updated),
@@ -116,28 +82,73 @@ export function createProofModeration(db: Database): Moderation {
     },
 
     async report({ proofId, reporterId, reason, now }) {
-      const inserted = await db
-        .insert(proofReports)
-        .values({
-          proofId,
-          reporterId,
-          reason,
-          createdAt: now,
-        })
-        .onConflictDoNothing()
-        .returning({ id: proofReports.id });
+      return db.transaction(async (tx) => {
+        const [ref] = await tx
+          .select({ taskId: proofs.taskId })
+          .from(proofs)
+          .where(eq(proofs.id, proofId))
+          .limit(1);
 
-      return { created: inserted.length > 0 };
+        if (ref === undefined) {
+          throw postNotOnFeed();
+        }
+
+        const task = await lockTask(tx, ref.taskId);
+
+        const [proof] = await tx
+          .select({
+            status: proofs.status,
+            hiddenAt: proofs.hiddenAt,
+          })
+          .from(proofs)
+          .where(eq(proofs.id, proofId))
+          .for("update")
+          .limit(1);
+
+        if (proof === undefined || !isOnFeed(proof, task)) {
+          throw postNotOnFeed();
+        }
+
+        const inserted = await tx
+          .insert(proofReports)
+          .values({
+            proofId,
+            reporterId,
+            reason,
+            createdAt: now,
+          })
+          .onConflictDoNothing()
+          .returning({ id: proofReports.id });
+
+        return { created: inserted.length > 0 };
+      });
     },
 
     async dismissReports({ proofId, resolvedBy, now }) {
-      await db
-        .update(proofReports)
-        .set({
-          resolvedAt: now,
-          resolvedBy,
-        })
-        .where(and(eq(proofReports.proofId, proofId), isNull(proofReports.resolvedAt)));
+      await resolveReports(db, {
+        proofId,
+        resolvedBy,
+        now,
+      });
     },
   };
+}
+
+interface Resolution {
+  readonly proofId: string;
+  readonly resolvedBy: string;
+  readonly now: Date;
+}
+
+async function resolveReports(
+  tx: Pick<Database, "update">,
+  { proofId, resolvedBy, now }: Resolution,
+): Promise<void> {
+  await tx
+    .update(proofReports)
+    .set({
+      resolvedAt: now,
+      resolvedBy,
+    })
+    .where(and(eq(proofReports.proofId, proofId), isNull(proofReports.resolvedAt)));
 }

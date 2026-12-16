@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { taskAvailability } from "~/lib/taskLabels";
 
 const now = new Date("2026-10-15T12:00:00Z");
+
 const standing = {
   policy: "one_per_user" as const,
   userProofStatus: null,
@@ -25,6 +26,7 @@ describe("taskAvailability", () => {
         now,
       ),
     ).toBe("pending");
+
     expect(
       taskAvailability(
         {
@@ -79,6 +81,7 @@ describe("taskAvailability", () => {
   it("only counts a cooldown that has not ended", () => {
     const later = new Date(now.getTime() + 60_000);
     const earlier = new Date(now.getTime() - 60_000);
+
     expect(
       taskAvailability(
         {
@@ -88,6 +91,7 @@ describe("taskAvailability", () => {
         now,
       ),
     ).toBe("cooldown");
+
     expect(
       taskAvailability(
         {

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useLike } from "./likeButton";
-import type { FeedEntryView } from "./model";
+import type { FeedEntryView } from "~/lib/feedView";
 import { useFeedComments } from "./useFeedComments";
 
 export function usePost(entry: FeedEntryView) {

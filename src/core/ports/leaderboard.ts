@@ -1,4 +1,4 @@
-import type { LeaderboardRow } from "~/domain/points";
+import type { LeaderboardRow, PointsAward } from "~/domain/points";
 
 export interface LeaderboardOptions {
   readonly limit?: number;
@@ -7,4 +7,5 @@ export interface LeaderboardOptions {
 
 export interface LeaderboardRepository {
   leaderboard(options?: LeaderboardOptions): Promise<Array<LeaderboardRow>>;
+  listAwards(userId: string): Promise<Array<PointsAward>>;
 }

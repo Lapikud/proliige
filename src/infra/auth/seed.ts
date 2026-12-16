@@ -14,6 +14,7 @@ export function createSeedAuthentication(db: Database): AuthenticationPort {
           reason: "Seed sign-in is disabled in production.",
         };
       }
+
       const [user] = await db
         .select({
           ipaUniqueId: users.ipaUniqueId,
@@ -24,6 +25,7 @@ export function createSeedAuthentication(db: Database): AuthenticationPort {
         .from(users)
         .where(eq(users.ipaUniqueId, `seed-${username.trim()}`))
         .limit(1);
+
       if (user === undefined || password !== seedPassword) {
         return {
           ok: false,

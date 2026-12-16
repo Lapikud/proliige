@@ -2,9 +2,9 @@ import { hasRole, type User } from "./user";
 
 export type Rule = (user: User | null) => user is User;
 
-export type PublicRule = (user: User | null) => boolean;
+export type PublicRule = (user: User | null) => user is User | null;
 
-const everyone: PublicRule = () => true;
+const everyone: PublicRule = (user): user is User | null => user === null || signedIn(user);
 const signedIn: Rule = (user): user is User => user !== null;
 const member: Rule = (user): user is User => hasRole(user, "member");
 const pixel: Rule = (user): user is User => hasRole(user, "pixel");
@@ -30,6 +30,7 @@ export const userCanManageTasks: Rule = admin;
 export const userCanManageCategories: Rule = admin;
 export const userCanReviewProofs: Rule = admin;
 export const userCanExcludeOtherUsers: Rule = admin;
+export const userCanManagePixels: Rule = admin;
 export const userCanModeratePosts: Rule = admin;
 
 export function userCanDeleteComment(user: User | null, comment: { userId: string }): boolean {

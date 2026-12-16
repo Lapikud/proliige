@@ -1,15 +1,16 @@
-self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+globalThis.addEventListener("activate", (event) => {
+  event.waitUntil(globalThis.clients.claim());
 });
 
-self.addEventListener("push", (event) => {
+globalThis.addEventListener("push", (event) => {
   if (!event.data) {
     return;
   }
+
   const { id, title, message, url } = event.data.json();
 
   event.waitUntil(
-    self.clients
+    globalThis.clients
       .matchAll({
         type: "window",
         includeUncontrolled: true,
@@ -19,7 +20,7 @@ self.addEventListener("push", (event) => {
           return undefined;
         }
 
-        return self.registration.showNotification(title, {
+        return globalThis.registration.showNotification(title, {
           body: message,
           tag: id,
           icon: "/favicon.ico",
@@ -29,26 +30,31 @@ self.addEventListener("push", (event) => {
   );
 });
 
-self.addEventListener("notificationclick", (event) => {
+globalThis.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data?.url ?? "/notifications", self.location.origin).href;
+
+  const url = new URL(event.notification.data?.url ?? "/notifications", globalThis.location.origin)
+    .href;
 
   event.waitUntil(
-    self.clients
+    globalThis.clients
       .matchAll({
         type: "window",
         includeUncontrolled: true,
       })
       .then((windows) => {
-        const open = windows.find((client) => new URL(client.url).origin === self.location.origin);
+        const open = windows.find(
+          (client) => new URL(client.url).origin === globalThis.location.origin,
+        );
+
         if (!open) {
-          return self.clients.openWindow(url);
+          return globalThis.clients.openWindow(url);
         }
 
         return open
           .focus()
           .then((client) => client.navigate(url))
-          .catch(() => self.clients.openWindow(url));
+          .catch(() => globalThis.clients.openWindow(url));
       }),
   );
 });

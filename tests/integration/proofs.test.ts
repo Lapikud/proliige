@@ -11,6 +11,8 @@ import { createTaskRepository } from "~/infra/db/task/repo";
 import { connect, seedUsers, truncateAll } from "./helpers";
 import { first } from "../support";
 
+const jpeg = "image/jpeg";
+
 const { client, db } = connect();
 const users = createUserRepository(db);
 const categories = createCategoryRepository(db);
@@ -38,12 +40,13 @@ async function seed(
     name: "General",
     slug: "general",
   });
+
   const task = await tasks.create({
+    policy,
     title: "Take out the trash",
     description: "",
     categoryId: category.id,
     points: overrides.points ?? 10,
-    policy,
     cooldownSeconds: overrides.cooldownSeconds ?? null,
     photoRequired: overrides.photoRequired ?? false,
     photoInstructions: null,
@@ -75,6 +78,7 @@ describe("proof creation", () => {
 
   it("prevents a duplicate pending proof by the same user", async () => {
     const { task, alice } = await seed("one_per_user");
+
     const input = {
       taskId: task.id,
       userId: alice.id,
@@ -115,6 +119,7 @@ describe("proof creation", () => {
       photos: [],
       now: now(),
     });
+
     await proofs.reject({
       proofId: proof.id,
       reviewerId: admin.id,
@@ -128,6 +133,7 @@ describe("proof creation", () => {
       photos: [],
       now: now(),
     });
+
     expect(retry.status).toBe("pending");
   });
 
@@ -140,6 +146,7 @@ describe("proof creation", () => {
       photos: [],
       now: now(),
     });
+
     await proofs.reject({
       proofId: firstProof.id,
       reviewerId: admin.id,
@@ -153,16 +160,19 @@ describe("proof creation", () => {
       photos: [],
       now: now(),
     });
+
     expect(secondProof.status).toBe("pending");
   });
 
   it("refuses a proof on a removed task", async () => {
     const { task, alice, admin } = await seed("one_per_user");
+
     await tasks.removeWithHistory({
       taskId: task.id,
       removedBy: admin.id,
       now: now(),
     });
+
     await expect(
       proofs.createPendingProof({
         taskId: task.id,
@@ -175,6 +185,7 @@ describe("proof creation", () => {
 
   it("serializes concurrent approval and removal without leaving credited points", async () => {
     const { task, alice, admin } = await seed("repeatable");
+
     const proof = await proofs.createPendingProof({
       taskId: task.id,
       userId: alice.id,
@@ -197,24 +208,25 @@ describe("proof creation", () => {
 
     const finalProof = await proofs.findById(proof.id);
     const ledger = await db.select().from(pointsLedger).where(eq(pointsLedger.proofId, proof.id));
+
     expect(finalProof?.status === "approved" || finalProof?.status === "rejected").toBe(true);
     expect(ledger.reduce((total, entry) => total + entry.points, 0)).toBe(0);
-    if (finalProof?.status === "approved") {
-      expect(ledger).toHaveLength(2);
-      expect(ledger.find((entry) => entry.reversalOf !== null)?.points).toBe(-task.points);
-    } else {
-      expect(ledger).toHaveLength(0);
-    }
+
+    expect(ledger.flatMap((entry) => (entry.reversalOf === null ? [] : [entry.points]))).toEqual(
+      finalProof?.status === "approved" ? [-task.points] : [],
+    );
   });
 
   it("does not approve a pending proof after its task is marked removed", async () => {
     const { task, alice, admin } = await seed("repeatable");
+
     const proof = await proofs.createPendingProof({
       taskId: task.id,
       userId: alice.id,
       photos: [],
       now: now(),
     });
+
     await db
       .update(taskTable)
       .set({
@@ -222,6 +234,7 @@ describe("proof creation", () => {
         removedBy: admin.id,
       })
       .where(eq(taskTable.id, task.id));
+
     await expect(
       proofs.approve({
         proofId: proof.id,
@@ -229,12 +242,16 @@ describe("proof creation", () => {
         now: now(),
       }),
     ).rejects.toThrow(/removed/i);
-    expect((await proofs.findById(proof.id))?.status).toBe("pending");
+
+    const stored = await proofs.findById(proof.id);
+
+    expect(stored?.status).toBe("pending");
     expect(await leaderboard.leaderboard()).toEqual([]);
   });
 
   it("refuses a proof on an archived task", async () => {
     const { task, alice } = await seed("one_per_user");
+
     await tasks.setArchived(task.id, true);
 
     await expect(
@@ -256,6 +273,7 @@ describe("proof creation", () => {
       photos: [],
       now: now(),
     });
+
     await proofs.approve({
       proofId: firstProof.id,
       reviewerId: admin.id,
@@ -268,6 +286,7 @@ describe("proof creation", () => {
       photos: [],
       now: now(),
     });
+
     expect(secondProof.status).toBe("pending");
   });
 });
@@ -297,7 +316,7 @@ describe("tasks that require photos", () => {
       photos: [
         {
           objectKey: `photos/${alice.id}/draft/photo.jpg`,
-          contentType: "image/jpeg",
+          contentType: jpeg,
           sizeBytes: 2048,
         },
       ],
@@ -305,8 +324,33 @@ describe("tasks that require photos", () => {
     });
 
     const photos = await proofs.listPhotos(proof.id);
+
     expect(photos).toHaveLength(1);
-    expect(photos[0]?.contentType).toBe("image/jpeg");
+    expect(photos[0]?.contentType).toBe(jpeg);
+  });
+
+  it("keeps the photos in the order they were added", async () => {
+    const { task, alice } = await seed("one_per_user", { photoRequired: true });
+
+    const objectKeys = ["d", "b", "e", "a", "c", "f"].map(
+      (name) => `photos/${alice.id}/draft/${name}.jpg`,
+    );
+
+    const proof = await proofs.createPendingProof({
+      taskId: task.id,
+      userId: alice.id,
+      photos: objectKeys.map((objectKey) => ({
+        objectKey,
+        contentType: jpeg,
+        sizeBytes: 2048,
+      })),
+      now: now(),
+    });
+
+    const [entry] = await proofs.listForUser(alice.id);
+
+    expect(entry?.proof.id).toBe(proof.id);
+    expect(entry?.photos.map(({ objectKey }) => objectKey)).toEqual(objectKeys);
   });
 });
 
@@ -320,6 +364,7 @@ describe("approval and point awards", () => {
       photos: [],
       now: now(),
     });
+
     expect(await leaderboard.leaderboard()).toEqual([]);
 
     const result = await proofs.approve({
@@ -330,6 +375,7 @@ describe("approval and point awards", () => {
 
     expect(result.pointsAwarded).toBe(25);
     const rows = await leaderboard.leaderboard();
+
     expect(rows).toHaveLength(1);
     expect(rows[0]?.totalPoints).toBe(25);
   });
@@ -337,12 +383,14 @@ describe("approval and point awards", () => {
   it("counts only points awarded since a given moment", async () => {
     const { task, alice, admin } = await seed("one_per_user", { points: 25 });
     const approvedAt = new Date("2026-08-31T21:30:00Z");
+
     const proof = await proofs.createPendingProof({
       taskId: task.id,
       userId: alice.id,
       photos: [],
       now: approvedAt,
     });
+
     await proofs.approve({
       proofId: proof.id,
       reviewerId: admin.id,
@@ -352,6 +400,7 @@ describe("approval and point awards", () => {
     expect(await leaderboard.leaderboard({ since: new Date("2026-08-01T00:00:00Z") })).toHaveLength(
       1,
     );
+
     expect(await leaderboard.leaderboard({ since: new Date("2026-09-01T00:00:00Z") })).toEqual([]);
   });
 
@@ -364,6 +413,7 @@ describe("approval and point awards", () => {
       photos: [],
       now: now(),
     });
+
     await proofs.reject({
       proofId: proof.id,
       reviewerId: admin.id,
@@ -376,6 +426,7 @@ describe("approval and point awards", () => {
 
   it("is idempotent when the same proof is approved twice", async () => {
     const { task, alice, admin } = await seed("one_per_user", { points: 25 });
+
     const proof = await proofs.createPendingProof({
       taskId: task.id,
       userId: alice.id,
@@ -388,6 +439,7 @@ describe("approval and point awards", () => {
       reviewerId: admin.id,
       now: now(),
     });
+
     const secondApproval = await proofs.approve({
       proofId: proof.id,
       reviewerId: admin.id,
@@ -399,11 +451,13 @@ describe("approval and point awards", () => {
     expect(secondApproval.pointsAwarded).toBe(0);
 
     const rows = await leaderboard.leaderboard();
+
     expect(rows[0]?.totalPoints).toBe(25);
   });
 
   it("awards points once when concurrent approvals race", async () => {
     const { task, alice, admin } = await seed("one_per_user", { points: 25 });
+
     const proof = await proofs.createPendingProof({
       taskId: task.id,
       userId: alice.id,
@@ -425,15 +479,18 @@ describe("approval and point awards", () => {
     ]);
 
     const awarded = results.filter((r) => !r.alreadyReviewed);
+
     expect(awarded).toHaveLength(1);
 
     const rows = await leaderboard.leaderboard();
+
     expect(rows[0]?.totalPoints).toBe(25);
     expect(rows[0]?.approvedProofs).toBe(1);
   });
 
   it("cannot approve a proof that was already rejected", async () => {
     const { task, alice, admin } = await seed("one_per_user");
+
     const proof = await proofs.createPendingProof({
       taskId: task.id,
       userId: alice.id,
@@ -447,6 +504,7 @@ describe("approval and point awards", () => {
       reason: null,
       now: now(),
     });
+
     const result = await proofs.approve({
       proofId: proof.id,
       reviewerId: admin.id,
@@ -459,34 +517,42 @@ describe("approval and point awards", () => {
   });
 });
 
+async function approveTimes(times: number, taskId: string, userId: string, reviewerId: string) {
+  await Array.fromAsync({ length: times }, async () => {
+    const proof = await proofs.createPendingProof({
+      taskId,
+      userId,
+      photos: [],
+      now: now(),
+    });
+
+    await proofs.approve({
+      reviewerId,
+      proofId: proof.id,
+      now: now(),
+    });
+  });
+}
+
 describe("leaderboard ordering", () => {
   it("excludes users before applying the leaderboard limit", async () => {
     const { task, alice, bob, admin } = await seed("repeatable");
 
-    for (let i = 0; i < 3; i += 1) {
-      const proof = await proofs.createPendingProof({
-        taskId: task.id,
-        userId: alice.id,
-        photos: [],
-        now: now(),
-      });
-      await proofs.approve({
-        proofId: proof.id,
-        reviewerId: admin.id,
-        now: now(),
-      });
-    }
+    await approveTimes(3, task.id, alice.id, admin.id);
+
     const bobProof = await proofs.createPendingProof({
       taskId: task.id,
       userId: bob.id,
       photos: [],
       now: now(),
     });
+
     await proofs.approve({
       proofId: bobProof.id,
       reviewerId: admin.id,
       now: now(),
     });
+
     await users.setExcluded({
       userId: alice.id,
       excluded: true,
@@ -506,6 +572,7 @@ describe("leaderboard ordering", () => {
       name: "General",
       slug: "general",
     });
+
     const task = await tasks.create({
       title: "Task",
       description: "",
@@ -536,41 +603,35 @@ describe("leaderboard ordering", () => {
       },
     ];
 
-    for (const person of people) {
-      const user = await users.upsertFromIdentity({
-        ipaUniqueId: `ipa-${person.uid}`,
-        uid: person.uid,
-        displayName: person.name,
-        groups: ["pixels"],
-      });
-      for (let i = 0; i < person.approvals; i += 1) {
-        const proof = await proofs.createPendingProof({
-          taskId: task.id,
-          userId: user.id,
-          photos: [],
-          now: now(),
+    await Array.fromAsync(
+      people.values().map(async ({ uid, name, approvals }) => {
+        const user = await users.upsertFromIdentity({
+          uid,
+          ipaUniqueId: `ipa-${uid}`,
+          displayName: name,
+          groups: ["pixels"],
         });
-        await proofs.approve({
-          proofId: proof.id,
-          reviewerId: user.id,
-          now: now(),
-        });
-      }
-    }
+
+        await approveTimes(approvals, task.id, user.id, user.id);
+      }),
+    );
 
     const rows = await leaderboard.leaderboard();
+
     expect(rows.map((r) => r.user.displayName)).toEqual(["Max", "Ann", "Zoe"]);
     expect(rows.map((r) => r.totalPoints)).toEqual([30, 10, 10]);
   });
 
   it("exposes no internal identifiers or FreeIPA attributes", async () => {
     const { task, alice, admin } = await seed("one_per_user");
+
     const proof = await proofs.createPendingProof({
       taskId: task.id,
       userId: alice.id,
       photos: [],
       now: now(),
     });
+
     await proofs.approve({
       proofId: proof.id,
       reviewerId: admin.id,
@@ -578,7 +639,8 @@ describe("leaderboard ordering", () => {
     });
 
     const row = first(await leaderboard.leaderboard());
-    expect(Object.keys(row.user).sort()).toEqual(["displayName", "id"]);
+
+    expect(new Set(Object.keys(row.user))).toEqual(new Set(["displayName", "id"]));
     expect(JSON.stringify(row)).not.toContain("ipa-alice");
     expect(JSON.stringify(row)).not.toContain("alice");
   });

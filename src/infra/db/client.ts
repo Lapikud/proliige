@@ -3,35 +3,16 @@ import postgres from "postgres";
 import { env } from "~/env.config";
 import * as schema from "./schema";
 
-const globalForDb = globalThis as unknown as {
-  db?: ReturnType<typeof postgres>;
-};
+export * as schema from "./schema";
 
-function connection() {
-  globalForDb.db ??= postgres(env.DATABASE_URL, { max: 10 });
-
-  return globalForDb.db;
+declare global {
+  var databaseConnection: ReturnType<typeof postgres> | undefined;
 }
 
-function createDatabase() {
-  return drizzle(connection(), { schema });
+export function getDatabase() {
+  globalThis.databaseConnection ??= postgres(env.DATABASE_URL, { max: 10 });
+
+  return drizzle(globalThis.databaseConnection, { schema });
 }
 
-export type Database = ReturnType<typeof createDatabase>;
-
-let cached: Database | undefined;
-
-export function getDatabase(): Database {
-  return new Proxy({} as Database, {
-    get(_target, property, receiver) {
-      cached ??= createDatabase();
-      const value: unknown = Reflect.get(cached, property, receiver);
-
-      return typeof value === "function"
-        ? (value as (...args: Array<unknown>) => unknown).bind(cached)
-        : value;
-    },
-  });
-}
-
-export { schema };
+export type Database = ReturnType<typeof getDatabase>;

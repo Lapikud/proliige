@@ -5,7 +5,7 @@ import { reportPostAction } from "~/actions/feed";
 import { reportSchema } from "~/actions/feed/schema";
 import { useActionForm } from "~/lib/form";
 import { Button } from "../ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogCancel } from "../ui/dialog";
 import { Field, Form, FormActions, FormError } from "../ui/form";
 import { Textarea } from "../ui/formControls";
 
@@ -42,11 +42,7 @@ export const ReportDialog: FC<Props> = ({ proofId, taskTitle, open, onOpenChange
           </Field>
           <FormError />
           <FormActions className="justify-end">
-            <DialogClose asChild>
-              <Button type="button" variant="outline" disabled={pending}>
-                Cancel
-              </Button>
-            </DialogClose>
+            <DialogCancel disabled={pending} />
             <Button type="submit" variant="danger" disabled={pending}>
               {pending ? "Reporting…" : "Report"}
             </Button>

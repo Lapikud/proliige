@@ -12,6 +12,7 @@ export async function findUser(
 ): Promise<User | null> {
   const conditions = [condition];
   const applyPublicVisibilityFilter = options.includeExcluded !== true;
+
   if (applyPublicVisibilityFilter) {
     conditions.push(eq(users.excluded, false));
   }

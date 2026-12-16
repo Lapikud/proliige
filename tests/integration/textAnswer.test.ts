@@ -16,6 +16,7 @@ const categories = createCategoryRepository(db);
 const tasks = createTaskRepository(db);
 const proofs = createProofRepository(db);
 const feed = createFeedService({ feed: createFeedRepository(db) });
+
 const proofService = createProofService({
   proofs,
   tasks,
@@ -31,6 +32,7 @@ const proofService = createProofService({
 afterAll(async () => {
   await client.end();
 });
+
 beforeEach(async () => {
   await truncateAll(db);
 });
@@ -40,12 +42,14 @@ async function seed(textRequired: boolean) {
     name: "General",
     slug: "general",
   });
+
   const alice = await users.upsertFromIdentity({
     ipaUniqueId: "ipa-alice",
     uid: "alice",
     displayName: "Alice",
     groups: ["pixels"],
   });
+
   const task = await tasks.create({
     title: "Write a blog post",
     description: "Paste the link to your post.",
@@ -75,6 +79,7 @@ describe("text answers", () => {
         objectKeys: [],
       }),
     ).rejects.toThrow(/written answer/i);
+
     expect(await proofs.listForUser(alice.id)).toEqual([]);
   });
 
@@ -87,7 +92,9 @@ describe("text answers", () => {
       objectKeys: [],
     });
 
-    expect((await proofs.findById(proof.id))?.textAnswer).toBe("https://example.com/post");
+    const stored = await proofs.findById(proof.id);
+
+    expect(stored?.textAnswer).toBe("https://example.com/post");
   });
 
   it("keeps an optional answer on a task that does not require one", async () => {
@@ -99,24 +106,30 @@ describe("text answers", () => {
       objectKeys: [],
     });
 
-    expect((await proofs.findById(proof.id))?.textAnswer).toBe("optional");
+    const stored = await proofs.findById(proof.id);
+
+    expect(stored?.textAnswer).toBe("optional");
   });
 
   it("shows the answer on the feed once approved", async () => {
     const { task, alice } = await seed(true);
+
     const proof = await proofService.submitProof(alice, {
       taskId: task.id,
       textAnswer: "**Done**",
       textMarkdown: true,
       objectKeys: [],
     });
+
     await proofs.approve({
       proofId: proof.id,
       reviewerId: alice.id,
       now: new Date(),
     });
 
-    const [entry] = (await feed.listFeed(null, { cursor: null })).entries;
+    const visitorFeed = await feed.listFeed(null, { cursor: null });
+    const [entry] = visitorFeed.entries;
+
     expect(entry).toMatchObject({
       textAnswer: "**Done**",
       textMarkdown: true,

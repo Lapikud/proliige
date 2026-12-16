@@ -10,7 +10,7 @@ export interface RecognitionBadge {
 }
 
 export interface RecognitionInput {
-  recipientId: string;
+  recipientIds: ReadonlyArray<string>;
   description: string;
   descriptionMarkdown?: boolean;
   points: number;
@@ -18,7 +18,7 @@ export interface RecognitionInput {
   links: ReadonlyArray<AchievementLink>;
 }
 
-export type RecognitionEdit = Omit<RecognitionInput, "recipientId" | "points">;
+export type RecognitionEdit = Omit<RecognitionInput, "recipientIds" | "points">;
 
 export interface RecognitionRepository {
   listEligibleRecipients(): Promise<Array<{ id: string; displayName: string }>>;

@@ -8,6 +8,10 @@ import { createUserRepository } from "~/infra/db/user/repo";
 import { createMemoryObjectStorage } from "~/infra/storage/memory";
 import { connect, fixedClock, seedUsers, truncateAll } from "./helpers";
 
+const jpeg = "image/jpeg";
+const photoA = "proofs/a.jpg";
+const photoB = "proofs/b.jpg";
+
 const { client, db } = connect();
 const users = createUserRepository(db);
 const categories = createCategoryRepository(db);
@@ -18,6 +22,7 @@ const log = createPhotoBackupLog(db);
 afterAll(async () => {
   await client.end();
 });
+
 beforeEach(async () => {
   await truncateAll(db);
 });
@@ -25,6 +30,7 @@ beforeEach(async () => {
 function setup() {
   const storage = createMemoryObjectStorage();
   const uploaded = new Map<string, Uint8Array>();
+
   const backups = createBackupService({
     log,
     storage,
@@ -47,10 +53,12 @@ function setup() {
 
 async function proofWithPhotos(objectKeys: ReadonlyArray<string>) {
   const { alice } = await seedUsers(users);
+
   const category = await categories.create({
     name: "General",
     slug: "general",
   });
+
   const task = await tasks.create({
     title: "Restock the fridge",
     description: "",
@@ -62,12 +70,13 @@ async function proofWithPhotos(objectKeys: ReadonlyArray<string>) {
     photoInstructions: null,
     textRequired: false,
   });
+
   await proofs.createPendingProof({
     taskId: task.id,
     userId: alice.id,
     photos: objectKeys.map((objectKey) => ({
       objectKey,
-      contentType: "image/jpeg",
+      contentType: jpeg,
       sizeBytes: 4,
     })),
     now: new Date("2026-09-19T12:00:00Z"),
@@ -77,22 +86,25 @@ async function proofWithPhotos(objectKeys: ReadonlyArray<string>) {
 describe("weekly photo backup", () => {
   it("copies every proof photo to the backup destination", async () => {
     const { storage, uploaded, backups } = setup();
-    void storage.put("proofs/a.jpg", new Uint8Array([1, 2, 3, 4]), "image/jpeg");
-    void storage.put("proofs/b.jpg", new Uint8Array([5, 6, 7, 8]), "image/jpeg");
-    await proofWithPhotos(["proofs/a.jpg", "proofs/b.jpg"]);
+
+    void storage.put(photoA, new Uint8Array([1, 2, 3, 4]), jpeg);
+    void storage.put(photoB, new Uint8Array([5, 6, 7, 8]), jpeg);
+    await proofWithPhotos([photoA, photoB]);
 
     expect(await backups.backUpPhotos()).toEqual({
       copied: 2,
       missing: 0,
     });
-    expect([...uploaded.keys()].sort()).toEqual(["proofs/a.jpg", "proofs/b.jpg"]);
-    expect(uploaded.get("proofs/a.jpg")).toEqual(new Uint8Array([1, 2, 3, 4]));
+
+    expect(new Set(uploaded.keys())).toEqual(new Set([photoA, photoB]));
+    expect(uploaded.get(photoA)).toEqual(new Uint8Array([1, 2, 3, 4]));
   });
 
   it("copies nothing the second week when nothing new was uploaded", async () => {
     const { storage, uploaded, backups } = setup();
-    void storage.put("proofs/a.jpg", new Uint8Array([1, 2, 3, 4]), "image/jpeg");
-    await proofWithPhotos(["proofs/a.jpg"]);
+
+    void storage.put(photoA, new Uint8Array([1, 2, 3, 4]), jpeg);
+    await proofWithPhotos([photoA]);
 
     await backups.backUpPhotos();
     uploaded.clear();
@@ -101,21 +113,25 @@ describe("weekly photo backup", () => {
       copied: 0,
       missing: 0,
     });
+
     expect(uploaded.size).toBe(0);
   });
 
   it("skips a photo missing from storage instead of failing every week", async () => {
     const { uploaded, backups } = setup();
+
     await proofWithPhotos(["proofs/gone.jpg"]);
 
     expect(await backups.backUpPhotos()).toEqual({
       copied: 0,
       missing: 1,
     });
+
     expect(await backups.backUpPhotos()).toEqual({
       copied: 0,
       missing: 0,
     });
+
     expect(uploaded.size).toBe(0);
   });
 });

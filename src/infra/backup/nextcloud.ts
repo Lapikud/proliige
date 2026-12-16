@@ -14,11 +14,17 @@ export function createNextcloudBackup(settings: NextcloudSettings): BackupDestin
     username: settings.username,
     password: settings.password,
   });
-  const base = settings.basePath.replace(/\/+$/, "");
+
+  let base = settings.basePath;
+
+  while (base.endsWith("/")) {
+    base = base.slice(0, -1);
+  }
 
   return {
     async upload(path, contents) {
       const target = `${base}/${path}`;
+
       await ensureDirectory(client, dirname(target));
       await client.putFileContents(target, Buffer.from(contents), { overwrite: true });
     },
@@ -26,11 +32,14 @@ export function createNextcloudBackup(settings: NextcloudSettings): BackupDestin
 }
 
 async function ensureDirectory(client: WebDAVClient, path: string): Promise<void> {
-  let current = "";
-  for (const segment of path.split("/").filter((part) => part.length > 0)) {
-    current += `/${segment}`;
-    if (!(await client.exists(current))) {
-      await client.createDirectory(current);
-    }
-  }
+  const segments = path.split("/").filter((part) => part.length > 0);
+  const paths = segments.map((_, index) => `/${segments.slice(0, index + 1).join("/")}`);
+
+  await Array.fromAsync(
+    paths.values().map(async (directory) => {
+      if (!(await client.exists(directory))) {
+        await client.createDirectory(directory);
+      }
+    }),
+  );
 }

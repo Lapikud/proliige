@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import type { FC } from "react";
+import { z } from "zod";
 import type { TaskView } from "~/components/admin/task/model";
-import { TaskManager } from "~/components/admin/task/manager";
+import { TaskManager } from "./_components/manager";
 import type { Task } from "~/domain/task";
-import { taskService, categoryService, recognitionService } from "~/infra";
+import { taskService, categoryService } from "~/infra";
 import { userCanManageTasks } from "~/domain/rules";
 import { requireUser } from "~/lib/user";
 
-export const metadata: Metadata = { title: "Manage tasks" };
+export const metadata: Metadata = { title: "Tasks" };
 
 const toTaskView = ({
   task,
@@ -18,11 +19,11 @@ const toTaskView = ({
   categoryName: string;
   suggestedByName: string | null;
 }): TaskView => ({
+  categoryName,
   id: task.id,
   title: task.title,
   description: task.description,
   categoryId: task.categoryId,
-  categoryName,
   points: task.points,
   policy: task.policy,
   cooldownSeconds: task.cooldownSeconds,
@@ -36,22 +37,29 @@ const toTaskView = ({
   suggestionPending: task.suggestionPending,
 });
 
-const AdminTasksPage: FC = async () => {
+const AdminTasksPage: FC<PageProps<"/admin/tasks">> = async ({ searchParams }) => {
   const user = await requireUser(userCanManageTasks);
-  const [tasks, categories, eligibleRecipients, badges] = await Promise.all([
+  const query = await searchParams;
+  const from = z.uuid().safeParse(query.from).data;
+
+  const [tasks, categories, ownTask] = await Promise.all([
     taskService.listAllTasks(user),
     categoryService.listCategories(user),
-    recognitionService.listEligibleRecipients(user),
-    recognitionService.listBadges(user),
+    from === undefined ? null : taskService.getOwnTask(user, from),
   ]);
-  const recipients = eligibleRecipients.filter(({ id }) => id !== user.id);
 
   return (
     <TaskManager
-      tasks={tasks.map(toTaskView)}
+      tasks={tasks.map((item) => toTaskView(item))}
       categories={categories}
-      recipients={recipients}
-      badges={badges}
+      draft={
+        ownTask && {
+          title: ownTask.title,
+          description: ownTask.description,
+          categoryId: ownTask.categoryId,
+          points: ownTask.points,
+        }
+      }
     />
   );
 };

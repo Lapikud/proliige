@@ -26,7 +26,9 @@ export function PhotoDialog({
     <Dialog
       open={index !== null}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) {
+          onClose();
+        }
       }}
     >
       <DialogContent

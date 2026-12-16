@@ -17,24 +17,28 @@ const users = createUserRepository(db);
 const recognitions = createRecognitionRepository(db, ["members", "pixels"]);
 const proofs = createProofRepository(db);
 const clock = { now: () => new Date() };
+
 const service = createRecognitionService({
   recognitions,
   clock,
 });
+
 const feed = createFeedService({ feed: createFeedRepository(db) });
 const leaderboard = createLeaderboardRepository(db);
+
 const likes = createLikeService({
   likes: createLikeRepository(db),
   proofs,
   recognitions,
   clock,
 });
+
 const comments = createCommentService({
-  comments: createCommentRepository(db),
   proofs,
   recognitions,
-  notifications: fakeNotificationPort(),
   clock,
+  comments: createCommentRepository(db),
+  notifications: fakeNotificationPort(),
 });
 
 afterAll(async () => client.end());
@@ -42,19 +46,26 @@ beforeEach(async () => truncateAll(db));
 
 async function seed() {
   const people = await seedUsers(users);
+
   const badge = await service.createBadge(people.admin, {
     label: "Mentor",
     imageUrl: null,
   });
+
   await service.publish(people.admin, {
-    recipientId: people.alice.id,
+    recipientIds: [people.alice.id],
     description: "Ran the soldering workshop.",
     points: 30,
     badgeIds: [badge.id],
     links: [],
   });
-  const [entry] = (await feed.listFeed(people.admin, { cursor: null })).entries;
-  if (!entry) throw new Error("The recognition is missing from the feed.");
+
+  const page = await feed.listFeed(people.admin, { cursor: null });
+  const [entry] = page.entries;
+
+  if (!entry) {
+    throw new Error("The recognition is missing from the feed.");
+  }
 
   return {
     ...people,
@@ -63,8 +74,11 @@ async function seed() {
   };
 }
 
-const totals = async (since: Date | null = null) =>
-  (await leaderboard.leaderboard({ since }))[0]?.totalPoints ?? 0;
+const totals = async (since: Date | null = null) => {
+  const ranking = await leaderboard.leaderboard({ since });
+
+  return ranking[0]?.totalPoints ?? 0;
+};
 
 describe("managing a recognition", () => {
   it("edits the text, badges and links but keeps the points", async () => {
@@ -82,7 +96,9 @@ describe("managing a recognition", () => {
       ],
     });
 
-    const [entry] = (await feed.listFeed(admin, { cursor: null })).entries;
+    const adminFeed = await feed.listFeed(admin, { cursor: null });
+    const [entry] = adminFeed.entries;
+
     expect(entry).toMatchObject({
       recognitionDescription: "Ran the soldering workshop twice.",
       textMarkdown: true,
@@ -95,6 +111,7 @@ describe("managing a recognition", () => {
       ],
       points: 30,
     });
+
     expect(await totals()).toBe(30);
   });
 
@@ -103,14 +120,20 @@ describe("managing a recognition", () => {
 
     await service.setHidden(admin, id, true);
 
-    expect((await feed.listFeed(bob, { cursor: null })).entries).toEqual([]);
-    const [shownToAdmin] = (await feed.listFeed(admin, { cursor: null })).entries;
+    const bobFeed = await feed.listFeed(bob, { cursor: null });
+
+    expect(bobFeed.entries).toEqual([]);
+    const adminFeed = await feed.listFeed(admin, { cursor: null });
+    const [shownToAdmin] = adminFeed.entries;
+
     expect(shownToAdmin).toMatchObject({
       proofId: id,
       offFeed: "removed",
     });
+
     expect(await totals()).toBe(30);
     await expect(likes.toggleLike(bob, id)).rejects.toThrow(/not on the feed/);
+
     await expect(
       comments.addComment(bob, {
         proofId: id,
@@ -119,7 +142,9 @@ describe("managing a recognition", () => {
     ).rejects.toThrow(/not on the feed/);
 
     await service.setHidden(admin, id, false);
-    expect((await feed.listFeed(bob, { cursor: null })).entries).toHaveLength(1);
+    const shownAgain = await feed.listFeed(bob, { cursor: null });
+
+    expect(shownAgain.entries).toHaveLength(1);
   });
 
   it("takes the points and badge back once, this month too", async () => {
@@ -131,8 +156,11 @@ describe("managing a recognition", () => {
 
     expect(await totals()).toBe(0);
     expect(await totals(monthStart)).toBe(0);
-    expect((await feed.listFeed(admin, { cursor: null })).entries).toEqual([]);
+    const adminFeed = await feed.listFeed(admin, { cursor: null });
+
+    expect(adminFeed.entries).toEqual([]);
     expect(await recognitions.listEarnedBadges(alice.id)).toEqual([]);
+
     await expect(
       service.update(admin, id, {
         description: "Again",
@@ -147,7 +175,9 @@ describe("managing a recognition", () => {
 
     await service.takeBack(admin, id);
 
-    expect((await leaderboard.leaderboard())[0]?.approvedProofs).toBe(0);
+    const ranking = await leaderboard.leaderboard();
+
+    expect(ranking[0]?.approvedProofs).toBe(0);
   });
 
   it("is for admins only", async () => {
@@ -155,6 +185,7 @@ describe("managing a recognition", () => {
 
     await expect(service.setHidden(alice, id, true)).rejects.toThrow();
     await expect(service.takeBack(alice, id)).rejects.toThrow();
+
     await expect(
       service.update(alice, id, {
         description: "Mine now",

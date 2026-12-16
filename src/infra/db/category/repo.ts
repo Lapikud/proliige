@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import type { CategoryRepository } from "~/core/ports/category";
-import { conflict, notFound } from "~/domain/errors";
+import { conflict, categoryNotFound } from "~/domain/errors";
 import type { Category } from "~/domain/task";
 import type { Database } from "../client";
 import { isForeignKeyViolation, isUniqueViolation } from "../errors";
@@ -20,7 +20,7 @@ export function createCategoryRepository(db: Database): CategoryRepository {
     async list() {
       const rows = await db.select().from(categories).orderBy(asc(categories.name));
 
-      return rows.map(toCategory);
+      return rows.map((item) => toCategory(item));
     },
 
     async findById(id) {
@@ -35,10 +35,7 @@ export function createCategoryRepository(db: Database): CategoryRepository {
 
         return toCategory(row);
       } catch (error) {
-        if (isUniqueViolation(error)) {
-          throw conflict("A category with that name already exists.");
-        }
-        throw error;
+        return refuseTakenName(error);
       }
     },
 
@@ -52,16 +49,14 @@ export function createCategoryRepository(db: Database): CategoryRepository {
           })
           .where(eq(categories.id, id))
           .returning();
+
         if (row === undefined) {
-          throw notFound("That category does not exist.");
+          throw categoryNotFound();
         }
 
         return toCategory(row);
       } catch (error) {
-        if (isUniqueViolation(error)) {
-          throw conflict("A category with that name already exists.");
-        }
-        throw error;
+        return refuseTakenName(error);
       }
     },
 
@@ -73,7 +68,7 @@ export function createCategoryRepository(db: Database): CategoryRepository {
           .returning({ id: categories.id });
 
         if (row === undefined) {
-          throw notFound("That category does not exist.");
+          throw categoryNotFound();
         }
       } catch (error) {
         if (isForeignKeyViolation(error)) {
@@ -81,8 +76,17 @@ export function createCategoryRepository(db: Database): CategoryRepository {
             "This category still has tasks, including archived ones. Move them to another category first.",
           );
         }
+
         throw error;
       }
     },
   };
+}
+
+function refuseTakenName(error: unknown): never {
+  if (isUniqueViolation(error)) {
+    throw conflict("A category with that name already exists.");
+  }
+
+  throw error;
 }

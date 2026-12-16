@@ -1,13 +1,20 @@
-import { completionPolicy, type PolicyRefusal, type Standing } from "./completionPolicy";
+import {
+  completionPolicy,
+  type PolicyRefusal,
+  type Standing,
+  type UserStanding,
+} from "./completionPolicy";
 import type { TaskPolicy } from "./task";
 import type { PublicUserView } from "./user";
+import { conflict } from "./errors";
 
 export type ProofStatus = "pending" | "approved" | "rejected";
 
 export interface ProofFilters {
-  readonly categoryId?: string | undefined;
-  readonly policy?: TaskPolicy | undefined;
-  readonly ownTask?: boolean | undefined;
+  readonly words?: ReadonlyArray<string> | undefined;
+  readonly categoryIds?: ReadonlyArray<string> | undefined;
+  readonly policies?: ReadonlyArray<TaskPolicy> | undefined;
+  readonly origins?: ReadonlyArray<"listed" | "own"> | undefined;
 }
 
 export interface PhotoRef {
@@ -50,6 +57,12 @@ export function isOnFeed(
   return proof.status === "approved" && proof.hiddenAt === null && task.showOnFeed;
 }
 
+export const approvalUndoWindowMs = 15 * 60 * 1000;
+
+export function canUndoApproval(reviewedAt: Date, now: Date): boolean {
+  return now.getTime() - reviewedAt.getTime() < approvalUndoWindowMs;
+}
+
 export function isTerminal(status: ProofStatus): boolean {
   return status === "approved";
 }
@@ -75,11 +88,33 @@ export function findRefusal({
   if (taskArchived) {
     return "task_archived";
   }
+
   if (pendingByUser) {
     return "already_pending";
   }
 
   return completionPolicy(policy).refuse(standing);
+}
+
+interface SubmittableTask {
+  readonly policy: TaskPolicy;
+  readonly cooldownSeconds: number | null;
+  readonly archivedAt: Date | null;
+  readonly suggestionPending: boolean;
+}
+
+export function checkMaySubmit(task: SubmittableTask, standing: UserStanding, now: Date): void {
+  const refusal = findRefusal({
+    ...standing,
+    now,
+    policy: task.policy,
+    taskArchived: task.archivedAt !== null || task.suggestionPending,
+    cooldownSeconds: task.cooldownSeconds,
+  });
+
+  if (refusal !== null) {
+    throw conflict(refusalMessages[refusal]);
+  }
 }
 
 const refusalMessages: Record<SubmissionRefusal, string> = {
@@ -90,9 +125,6 @@ const refusalMessages: Record<SubmissionRefusal, string> = {
   cooldown_active: "You cannot submit proof for this task again yet.",
 };
 
-export function describeRefusal(reason: SubmissionRefusal): string {
-  return refusalMessages[reason];
-}
 export function cooldownExpiresAt(
   lastApprovedAt: Date | null,
   cooldownSeconds: number | null,

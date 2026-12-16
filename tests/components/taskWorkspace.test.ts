@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CategoryView, TaskView } from "~/components/admin/task/model";
-import { groupWorkspaceTasks } from "~/components/admin/task/workspaceState";
+import { groupWorkspaceTasks } from "~/app/(streamed)/admin/tasks/_components/workspaceState";
+import { manageTaskFilters } from "~/lib/taskFilters";
 
 const categories: Array<CategoryView> = [
   {
@@ -77,9 +78,11 @@ const tasks: Array<TaskView> = [
   },
 ];
 
+const filters = manageTaskFilters(categories.map(({ name }) => name));
+
 describe("task workspace grouping", () => {
   it("shows active tasks and empty categories by default", () => {
-    const groups = groupWorkspaceTasks(tasks, categories, "", false);
+    const groups = groupWorkspaceTasks(tasks, categories, "", filters);
 
     expect(
       groups.map(({ category, tasks: groupTasks }) => [category.name, groupTasks.length]),
@@ -91,20 +94,40 @@ describe("task workspace grouping", () => {
   });
 
   it("searches task titles and descriptions and omits non-matching categories", () => {
-    const groups = groupWorkspaceTasks(tasks, categories, "RYE", false);
+    const groups = groupWorkspaceTasks(tasks, categories, "RYE", filters);
 
     expect(groups.map(({ category }) => category.name)).toEqual(["Food"]);
     expect(groups[0]?.tasks.map(({ id }) => id)).toEqual(["task-1"]);
   });
 
   it("keeps removed tasks visible regardless of archive visibility", () => {
-    const groups = groupWorkspaceTasks(tasks, categories, "", false);
+    const groups = groupWorkspaceTasks(tasks, categories, "", filters);
+
     expect(groups[0]?.tasks.map(({ id }) => id)).toEqual(["task-1", "task-3"]);
   });
 
-  it("shows archived tasks only when archive visibility is enabled", () => {
-    const groups = groupWorkspaceTasks(tasks, categories, "", true);
+  it("shows archived tasks only when asked for", () => {
+    const groups = groupWorkspaceTasks(tasks, categories, "is:archived", filters);
 
-    expect(groups[1]?.tasks.map(({ id }) => id)).toEqual(["task-2"]);
+    expect(groups.map(({ category }) => category.name)).toEqual(["Home"]);
+    expect(groups[0]?.tasks.map(({ id }) => id)).toEqual(["task-2"]);
+  });
+
+  it("keeps empty categories and archived tasks as they were when only sorting", () => {
+    const groups = groupWorkspaceTasks(tasks, categories, "sort:fewest-points", filters);
+
+    expect(groups.map(({ tasks: groupTasks }) => groupTasks.map(({ id }) => id))).toEqual([
+      ["task-3", "task-1"],
+      [],
+      [],
+    ]);
+  });
+
+  it("keeps archived tasks hidden when a status is excluded", () => {
+    const groups = groupWorkspaceTasks(tasks, categories, "-is:removed", filters);
+
+    expect(groups.flatMap(({ tasks: groupTasks }) => groupTasks.map(({ id }) => id))).toEqual([
+      "task-1",
+    ]);
   });
 });

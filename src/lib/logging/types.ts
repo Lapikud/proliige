@@ -10,55 +10,66 @@ export function sanitizeLogData(value: unknown, depth = 0): unknown {
   if (depth > 4) {
     return "[truncated]";
   }
-  if (value === null || typeof value === "string" || typeof value === "boolean") {
-    return value;
+
+  if (typeof value === "object" && value !== null) {
+    return sanitizeObject(value, depth);
   }
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? value : String(value);
-  }
+
+  return sanitizePrimitive(value);
+}
+
+function sanitizePrimitive(value: unknown): unknown {
   if (typeof value === "bigint") {
     return `${value}n`;
   }
+
   if (typeof value === "function" || typeof value === "symbol") {
     return `[${typeof value}]`;
   }
+
+  if (value === undefined || (typeof value === "number" && !Number.isFinite(value))) {
+    return String(value);
+  }
+
+  return value;
+}
+
+function sanitizeObject(value: object, depth: number): unknown {
   if (value instanceof Error) {
     return serializeError(value, depth);
   }
+
   if (Array.isArray(value)) {
     return value.slice(0, 50).map((item) => sanitizeLogData(item, depth + 1));
   }
-  if (typeof value === "object") {
-    const output: Record<string, unknown> = {};
-    for (const [key, item] of Object.entries(value)) {
-      output[key] = sensitiveKey.test(key) ? "[redacted]" : sanitizeLogData(item, depth + 1);
-    }
 
-    return output;
-  }
-
-  return "undefined";
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [
+      key,
+      sensitiveKey.test(key) ? "[redacted]" : sanitizeLogData(item, depth + 1),
+    ]),
+  );
 }
+
+const errorDetails = ["code", "reason", "detail", "cause"];
 
 export function serializeError(error: unknown, depth = 0): Record<string, unknown> {
   if (error instanceof Error) {
+    const digest: unknown = Reflect.get(error, "digest");
+
     return {
       name: error.name,
       message: error.message,
-      ...(error.stack ? { stack: error.stack } : {}),
-      ...("digest" in error && typeof error.digest === "string" ? { digest: error.digest } : {}),
-      ...("code" in error && error.code !== undefined
-        ? { code: sanitizeLogData(error.code, depth + 1) }
-        : {}),
-      ...("reason" in error && error.reason !== undefined
-        ? { reason: sanitizeLogData(error.reason, depth + 1) }
-        : {}),
-      ...("detail" in error && error.detail !== undefined
-        ? { detail: sanitizeLogData(error.detail, depth + 1) }
-        : {}),
-      ...(error.cause === undefined ? {} : { cause: sanitizeLogData(error.cause, depth + 1) }),
+      ...(error.stack && { stack: error.stack }),
+      ...(typeof digest === "string" && { digest }),
+      ...Object.fromEntries(
+        errorDetails
+          .filter((key) => Reflect.get(error, key) !== undefined)
+          .map((key) => [key, sanitizeLogData(Reflect.get(error, key), depth + 1)]),
+      ),
     };
   }
+
   const safeValue = sanitizeLogData(error);
 
   return { message: typeof safeValue === "string" ? safeValue : JSON.stringify(safeValue) };
