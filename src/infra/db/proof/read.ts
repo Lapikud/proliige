@@ -1,17 +1,31 @@
-import { and, asc, desc, eq, exists, inArray, isNotNull, isNull } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { ProofRepository, ProofWithContext } from "~/core/ports/proof";
 import { standingOf } from "~/domain/completionPolicy";
-import { notFound } from "~/domain/errors";
-import type { ProofFilters, ProofReport } from "~/domain/proof";
-import type { PublicUserView } from "~/domain/user";
+import { taskNotFound } from "~/domain/errors";
+import type { ProofFilters } from "~/domain/proof";
 import { categories } from "../category/model";
 import type { Database } from "../client";
-import { users } from "../user/model";
+import { users, publicUserColumns } from "../user/model";
 import { pointsLedger } from "../points/model";
 import { tasks } from "../task/model";
 import { proofPhotos, proofReports, proofReviewRequests, proofs } from "./model";
 import { toProof, toPhoto, type ProofRow } from "./map";
+import { listSnapshots } from "./snapshots";
+import { toPublicUser } from "~/domain/user";
 
 export function createProofRead(
   db: Database,
@@ -22,6 +36,8 @@ export function createProofRead(
   | "findForFeed"
   | "findWithContext"
   | "listPending"
+  | "countReviewRequests"
+  | "countPending"
   | "listReviewed"
   | "listForUser"
   | "listPhotos"
@@ -34,17 +50,11 @@ export function createProofRead(
         .from(tasks)
         .where(eq(tasks.id, taskId))
         .limit(1);
-      const snapshots = await db
-        .select({
-          userId: proofs.userId,
-          status: proofs.status,
-          reviewedAt: proofs.reviewedAt,
-        })
-        .from(proofs)
-        .where(eq(proofs.taskId, taskId));
+
+      const snapshots = await listSnapshots(db, taskId);
 
       if (!task) {
-        throw notFound("That task does not exist.");
+        throw taskNotFound();
       }
 
       return standingOf(snapshots, userId);
@@ -77,9 +87,11 @@ export function createProofRead(
 
     async findWithContext(id) {
       const rows = await selectWithContext(db).where(eq(proofs.id, id)).limit(1);
+
       if (rows.length === 0) {
         return null;
       }
+
       const [withPhotos] = await attachDetails(db, rows);
 
       return withPhotos ?? null;
@@ -91,6 +103,25 @@ export function createProofRead(
         .orderBy(desc(proofs.submittedAt));
 
       return attachDetails(db, rows);
+    },
+
+    async countReviewRequests(reviewerId) {
+      const [row] = await db
+        .select({ value: count() })
+        .from(proofReviewRequests)
+        .innerJoin(proofs, eq(proofs.id, proofReviewRequests.proofId))
+        .where(and(eq(proofReviewRequests.reviewerId, reviewerId), eq(proofs.status, "pending")));
+
+      return row?.value ?? 0;
+    },
+
+    async countPending() {
+      const [row] = await db
+        .select({ value: count() })
+        .from(proofs)
+        .where(eq(proofs.status, "pending"));
+
+      return row?.value ?? 0;
     },
 
     async listReviewed(limit = 100, filters = {}) {
@@ -133,7 +164,7 @@ export function createProofRead(
     async listPhotos(proofId) {
       const rows = await db.select().from(proofPhotos).where(eq(proofPhotos.proofId, proofId));
 
-      return rows.map(toPhoto);
+      return rows.map((item) => toPhoto(item));
     },
   };
 }
@@ -142,13 +173,21 @@ const reviewer = alias(users, "reviewer");
 const remover = alias(users, "task_remover");
 const reversal = alias(pointsLedger, "reversal");
 
-function proofFilterConditions({ categoryId, policy, ownTask }: ProofFilters) {
-  const origin = ownTask ? isNotNull(tasks.createdBy) : isNull(tasks.createdBy);
-
+function proofFilterConditions({ words = [], categoryIds, policies, origins }: ProofFilters) {
   return and(
-    categoryId === undefined ? undefined : eq(tasks.categoryId, categoryId),
-    policy === undefined ? undefined : eq(proofs.policy, policy),
-    ownTask === undefined ? undefined : origin,
+    ...words.map((word) => {
+      const pattern = `%${word.replaceAll(/[\\%_]/g, "\\$&")}%`;
+
+      return or(ilike(tasks.title, pattern), ilike(users.displayName, pattern));
+    }),
+    categoryIds && inArray(tasks.categoryId, [...categoryIds]),
+    policies && inArray(proofs.policy, [...policies]),
+    origins &&
+      (or(
+        origins.includes("own") ? isNotNull(tasks.createdBy) : undefined,
+        origins.includes("listed") ? isNull(tasks.createdBy) : undefined,
+      ) ??
+        sql`false`),
   );
 }
 
@@ -213,14 +252,19 @@ async function attachDetails(
   if (rows.length === 0) {
     return [];
   }
+
   const ids = rows.map((r) => r.proof.id);
-  const photoRows = await db.select().from(proofPhotos).where(inArray(proofPhotos.proofId, ids));
+
+  const photoRows = await db
+    .select()
+    .from(proofPhotos)
+    .where(inArray(proofPhotos.proofId, ids))
+    .orderBy(asc(proofPhotos.uploadedAt), asc(proofPhotos.id));
 
   const requestRows = await db
     .select({
       proofId: proofReviewRequests.proofId,
-      id: users.id,
-      displayName: users.displayName,
+      ...publicUserColumns,
     })
     .from(proofReviewRequests)
     .innerJoin(users, eq(users.id, proofReviewRequests.reviewerId))
@@ -232,43 +276,16 @@ async function attachDetails(
       proofId: proofReports.proofId,
       reason: proofReports.reason,
       createdAt: proofReports.createdAt,
-      reporterId: users.id,
-      reporterName: users.displayName,
+      reporter: publicUserColumns,
     })
     .from(proofReports)
     .innerJoin(users, eq(users.id, proofReports.reporterId))
     .where(and(inArray(proofReports.proofId, ids), isNull(proofReports.resolvedAt)))
     .orderBy(asc(proofReports.createdAt));
 
-  const byProof = groupBy(photoRows.map((row) => [row.proofId, toPhoto(row)] as const));
-  const reviewersByProof = groupBy<PublicUserView>(
-    requestRows.map(
-      ({ proofId, id, displayName }) =>
-        [
-          proofId,
-          {
-            id,
-            displayName,
-          },
-        ] as const,
-    ),
-  );
-  const reportsByProof = groupBy<ProofReport>(
-    reportRows.map(
-      ({ proofId, reason, createdAt, reporterId, reporterName }) =>
-        [
-          proofId,
-          {
-            reporter: {
-              id: reporterId,
-              displayName: reporterName,
-            },
-            reason,
-            createdAt,
-          },
-        ] as const,
-    ),
-  );
+  const photosByProof = Map.groupBy(photoRows, ({ proofId }) => proofId);
+  const requestsByProof = Map.groupBy(requestRows, ({ proofId }) => proofId);
+  const reportsByProof = Map.groupBy(reportRows, ({ proofId }) => proofId);
 
   return rows.map((row) => ({
     proof: toProof(row.proof),
@@ -286,21 +303,16 @@ async function attachDetails(
     pointsReversedAt: row.pointsReversedAt,
     categoryName: row.categoryName,
     userDisplayName: row.userDisplayName,
-    photos: byProof.get(row.proof.id) ?? [],
-    requestedReviewers: reviewersByProof.get(row.proof.id) ?? [],
+    photos: (photosByProof.get(row.proof.id) ?? []).map((photo) => toPhoto(photo)),
+    requestedReviewers: (requestsByProof.get(row.proof.id) ?? []).map((user) => toPublicUser(user)),
     reviewedByName: row.reviewedByName,
     taskShowOnFeed: row.taskShowOnFeed,
-    openReports: reportsByProof.get(row.proof.id) ?? [],
+    openReports: (reportsByProof.get(row.proof.id) ?? []).map(
+      ({ reason, createdAt, reporter }) => ({
+        reason,
+        createdAt,
+        reporter,
+      }),
+    ),
   }));
-}
-
-function groupBy<T>(pairs: ReadonlyArray<readonly [string, T]>): Map<string, Array<T>> {
-  const grouped = new Map<string, Array<T>>();
-  for (const [key, value] of pairs) {
-    const list = grouped.get(key) ?? [];
-    list.push(value);
-    grouped.set(key, list);
-  }
-
-  return grouped;
 }

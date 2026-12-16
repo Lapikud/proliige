@@ -5,11 +5,13 @@ class SubscriberRegistry {
 
   subscribe(userId: string, listener: (n: Notification) => void): () => void {
     const set = this.listeners.get(userId) ?? new Set();
+
     set.add(listener);
     this.listeners.set(userId, set);
 
     return () => {
       set.delete(listener);
+
       if (set.size === 0) {
         this.listeners.delete(userId);
       }
@@ -18,25 +20,27 @@ class SubscriberRegistry {
 
   emit(notification: Notification): void {
     const set = this.listeners.get(notification.recipientUserId);
+
     if (set === undefined) {
       return;
     }
+
     for (const listener of set) {
       try {
         listener(notification);
-      } catch {
-        continue;
+      } catch (error) {
+        console.error("notification.listener_failed", error);
       }
     }
   }
 }
 
-const globalForRegistry = globalThis as unknown as {
-  registry?: SubscriberRegistry;
-};
+declare global {
+  var notificationSubscribers: SubscriberRegistry | undefined;
+}
 
 export function registry(): SubscriberRegistry {
-  globalForRegistry.registry ??= new SubscriberRegistry();
+  globalThis.notificationSubscribers ??= new SubscriberRegistry();
 
-  return globalForRegistry.registry;
+  return globalThis.notificationSubscribers;
 }

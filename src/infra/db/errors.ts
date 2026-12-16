@@ -1,14 +1,26 @@
-function driverError(error: unknown): Record<string, unknown> | null {
+import { z } from "zod";
+
+const driverErrorSchema = z.looseObject({
+  code: z.string(),
+  constraint_name: z.string().optional(),
+  constraint: z.string().optional(),
+});
+
+function driverError(error: unknown): z.infer<typeof driverErrorSchema> | null {
   let current: unknown = error;
-  for (let depth = 0; depth < 5 && current !== null && current !== undefined; depth += 1) {
-    if (typeof current !== "object") {
+
+  for (let depth = 0; depth < 5; depth += 1) {
+    const driver = driverErrorSchema.safeParse(current);
+
+    if (driver.success) {
+      return driver.data;
+    }
+
+    if (typeof current !== "object" || current === null || !("cause" in current)) {
       return null;
     }
-    const candidate = current as Record<string, unknown>;
-    if (typeof candidate.code === "string") {
-      return candidate;
-    }
-    current = candidate.cause;
+
+    current = current.cause;
   }
 
   return null;
@@ -24,10 +36,6 @@ export function isForeignKeyViolation(error: unknown): boolean {
 
 export function violatedConstraint(error: unknown): string | null {
   const driver = driverError(error);
-  if (driver === null) {
-    return null;
-  }
-  const name = driver.constraint_name ?? driver.constraint;
 
-  return typeof name === "string" ? name : null;
+  return driver?.constraint_name ?? driver?.constraint ?? null;
 }

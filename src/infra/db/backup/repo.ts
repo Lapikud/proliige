@@ -10,8 +10,8 @@ export function createPhotoBackupLog(db: Database): PhotoBackupLog {
       .insert(photoBackups)
       .values({
         objectKey,
-        backedUpAt: at,
         missing,
+        backedUpAt: at,
       })
       .onConflictDoNothing();
   };

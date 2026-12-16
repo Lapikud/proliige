@@ -20,3 +20,8 @@ export const users = pgTable(
     uniqueIndex("users_uid_key").on(t.uid),
   ],
 );
+
+export const publicUserColumns = {
+  id: users.id,
+  displayName: users.displayName,
+};

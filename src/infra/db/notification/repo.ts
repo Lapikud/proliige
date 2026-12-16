@@ -27,6 +27,7 @@ export function createNotificationAdapter(db: Database): NotificationPort {
   return {
     async publish(input) {
       const created = onlyRow(await insertAll(db, [input]));
+
       registry().emit(created);
 
       return created;
@@ -36,7 +37,9 @@ export function createNotificationAdapter(db: Database): NotificationPort {
       if (inputs.length === 0) {
         return [];
       }
+
       const created = await insertAll(db, inputs);
+
       for (const notification of created) {
         registry().emit(notification);
       }
@@ -52,7 +55,7 @@ export function createNotificationAdapter(db: Database): NotificationPort {
         .orderBy(desc(notifications.createdAt))
         .limit(limit);
 
-      return rows.map(toNotification);
+      return rows.map((item) => toNotification(item));
     },
 
     async unreadCount(userId) {
@@ -82,8 +85,21 @@ export function createNotificationAdapter(db: Database): NotificationPort {
         .where(and(eq(notifications.recipientUserId, userId), isNull(notifications.readAt)));
     },
 
+    async remove({ recipientUserId, proofId, type }) {
+      await db
+        .delete(notifications)
+        .where(
+          and(
+            eq(notifications.recipientUserId, recipientUserId),
+            eq(notifications.proofId, proofId),
+            eq(notifications.type, type),
+          ),
+        );
+    },
+
     async since(userId, notificationId) {
       const anchor = alias(notifications, "anchor");
+
       const anchorValue = (column: typeof anchor.createdAt | typeof anchor.id) =>
         db.select({ value: column }).from(anchor).where(eq(anchor.id, notificationId));
 
@@ -104,7 +120,7 @@ export function createNotificationAdapter(db: Database): NotificationPort {
         )
         .orderBy(notifications.createdAt, notifications.id);
 
-      return rows.map(toNotification);
+      return rows.map((item) => toNotification(item));
     },
 
     subscribe(userId, listener) {
@@ -131,5 +147,5 @@ async function insertAll(
     )
     .returning();
 
-  return rows.map(toNotification);
+  return rows.map((item) => toNotification(item));
 }

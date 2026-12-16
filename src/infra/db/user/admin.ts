@@ -1,7 +1,7 @@
 import { arrayOverlaps, asc } from "drizzle-orm";
 import type { AdminDirectoryPort } from "~/core/ports/notification";
 import type { Database } from "../client";
-import { users } from "./model";
+import { users, publicUserColumns } from "./model";
 
 export function createAdminDirectory(
   db: Database,
@@ -14,10 +14,7 @@ export function createAdminDirectory(
       }
 
       return db
-        .select({
-          id: users.id,
-          displayName: users.displayName,
-        })
+        .select(publicUserColumns)
         .from(users)
         .where(arrayOverlaps(users.freeipaGroups, [...adminGroups]))
         .orderBy(asc(users.displayName));
