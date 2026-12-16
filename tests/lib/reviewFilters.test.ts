@@ -1,64 +1,62 @@
 import { describe, expect, it } from "vitest";
-import { readReviewQuery, reviewHref } from "~/lib/reviewFilters";
+import { readReviewQuery, reviewHref, toProofFilters } from "~/lib/reviewFilters";
 
-const categoryId = "4d7f4117-1060-4f1f-8c1f-8b36ea881a16";
+const categories = [
+  {
+    id: "4d7f4117-1060-4f1f-8c1f-8b36ea881a16",
+    name: "Community",
+    slug: "community",
+  },
+  {
+    id: "0a3f9c52-0f0d-4c8e-9f43-5a1c2f3c8b11",
+    name: "Big Events",
+    slug: "big-events",
+  },
+];
 
-describe("review filter URLs", () => {
-  it("reads combined filters and the selected queue", () => {
+describe("review filters", () => {
+  it("reads the search and the selected queue, ignoring invalid values", () => {
     expect(
       readReviewQuery({
-        category: categoryId,
-        policy: "repeatable",
-        origin: "own",
+        q: " bread ",
         view: "reported",
       }),
     ).toEqual({
-      filters: {
-        categoryId,
-        policy: "repeatable",
-        ownTask: true,
-      },
+      q: "bread",
       view: "reported",
     });
+
+    expect(
+      readReviewQuery({
+        q: ["a", "b"],
+        view: "unknown",
+      }),
+    ).toEqual({ q: "" });
   });
 
-  it("ignores invalid or repeated parameters without losing valid filters", () => {
-    const { filters, view } = readReviewQuery({
-      category: "not-a-uuid",
-      policy: "one_per_user",
-      origin: ["own", "catalog"],
-      view: "unknown",
+  it("turns typed filters into proof filters", () => {
+    expect(
+      toProofFilters('poster category:"big events" rule:repeatable is:own', categories),
+    ).toEqual({
+      words: ["poster"],
+      categoryIds: ["0a3f9c52-0f0d-4c8e-9f43-5a1c2f3c8b11"],
+      policies: ["repeatable"],
+      origins: ["own"],
     });
-
-    expect(filters.categoryId).toBeUndefined();
-    expect(filters.policy).toBe("one_per_user");
-    expect(filters.ownTask).toBeUndefined();
-    expect(view).toBeUndefined();
   });
 
-  it("preserves the catalog filter when switching queues", () => {
-    const { filters } = readReviewQuery({
-      category: categoryId,
-      origin: "catalog",
-      view: "all",
-    });
-    const href = reviewHref(filters, "requested");
-    const params = new URL(href, "https://example.org").searchParams;
+  it("leaves unused filters open and matches nothing for an unknown category", () => {
+    expect(toProofFilters("", categories)).toEqual({ words: [] });
 
-    expect(params.get("category")).toBe(categoryId);
-    expect(params.get("origin")).toBe("catalog");
+    expect(toProofFilters("category:unknown", categories).categoryIds).toEqual([]);
+  });
+
+  it("keeps the search when switching queues", () => {
+    const params = new URL(reviewHref("is:own bread", "requested"), "https://example.org")
+      .searchParams;
+
+    expect(params.get("q")).toBe("is:own bread");
     expect(params.get("view")).toBe("requested");
-    expect(params.has("policy")).toBe(false);
-    expect(filters.ownTask).toBe(false);
-  });
-
-  it("clears filters while keeping the selected queue", () => {
-    expect(reviewHref({}, "reported")).toBe("/admin/review?view=reported");
-  });
-
-  it("uses the unfiltered page when no parameters are selected", () => {
-    const { filters, view } = readReviewQuery({});
-
-    expect(reviewHref(filters, view)).toBe("/admin/review");
+    expect(reviewHref("")).toBe("/admin/review");
   });
 });
