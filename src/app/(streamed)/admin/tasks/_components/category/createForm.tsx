@@ -4,9 +4,9 @@ import type { FC } from "react";
 import { createCategoryAction } from "~/actions/category";
 import { createCategorySchema } from "~/actions/category/schema";
 import { useActionForm } from "~/lib/form";
-import { Button } from "../../ui/button";
-import { Field, Form, FormError } from "../../ui/form";
-import { Input } from "../../ui/formControls";
+import { Button } from "~/components/ui/button";
+import { Field, Form, FormError } from "~/components/ui/form";
+import { Input } from "~/components/ui/formControls";
 
 const defaultValues = {
   category: { name: "" },

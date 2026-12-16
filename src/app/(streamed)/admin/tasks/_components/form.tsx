@@ -4,15 +4,16 @@ import { type FC, useEffect } from "react";
 import { createTaskAction, updateTaskAction } from "~/actions/task";
 import { createTaskSchema } from "~/actions/task/schema";
 import { useActionForm } from "~/lib/form";
-import { Button } from "../../ui/button";
-import { Form, FormActions, FormError } from "../../ui/form";
-import type { CategoryView, TaskView } from "./model";
-import { TaskFields, taskValues } from "./fields";
+import { Button } from "~/components/ui/button";
+import { Form, FormActions, FormError } from "~/components/ui/form";
+import type { CategoryView, TaskDraft, TaskView } from "~/components/admin/task/model";
+import { TaskFields, taskValues } from "~/components/admin/task/fields";
 
 interface Props {
   readonly categories: Array<CategoryView>;
   readonly task: TaskView | undefined;
   readonly categoryId: string | undefined;
+  readonly draft: TaskDraft | undefined;
   readonly onDone: () => void;
   readonly onCancel: () => void;
   readonly onDirtyChange: (dirty: boolean) => void;
@@ -23,6 +24,7 @@ export const TaskForm: FC<Props> = ({
   categories,
   task,
   categoryId,
+  draft,
   onDone,
   onCancel,
   onDirtyChange,
@@ -38,7 +40,7 @@ export const TaskForm: FC<Props> = ({
           })
         : createTaskAction(values),
     {
-      defaultValues: { task: taskValues(categories, task, categoryId) },
+      defaultValues: { task: taskValues(categories, task, categoryId, draft) },
       onSuccess: onDone,
     },
   );
@@ -46,12 +48,16 @@ export const TaskForm: FC<Props> = ({
   useEffect(() => {
     onDirtyChange(form.formState.isDirty);
   }, [form.formState.isDirty, onDirtyChange]);
+
   useEffect(() => {
     onPendingChange(pending);
   }, [onPendingChange, pending]);
 
   let submitLabel = task ? "Save changes" : "Create task";
-  if (pending) submitLabel = task ? "Saving…" : "Creating…";
+
+  if (pending) {
+    submitLabel = task ? "Saving…" : "Creating…";
+  }
 
   return (
     <Form form={form} onSubmit={submit} className="gap-0">

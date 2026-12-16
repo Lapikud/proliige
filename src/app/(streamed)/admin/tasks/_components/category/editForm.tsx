@@ -4,10 +4,10 @@ import type { FC } from "react";
 import { updateCategoryAction } from "~/actions/category";
 import { updateCategorySchema } from "~/actions/category/schema";
 import { useActionForm } from "~/lib/form";
-import { Button } from "../../ui/button";
-import { Field, Form, FormError } from "../../ui/form";
-import { Input } from "../../ui/formControls";
-import type { CategoryView } from "../task/model";
+import { Button } from "~/components/ui/button";
+import { Field, Form, FormError } from "~/components/ui/form";
+import { Input } from "~/components/ui/formControls";
+import type { CategoryView } from "~/components/admin/task/model";
 
 interface Props {
   readonly category: CategoryView;

@@ -19,6 +19,8 @@ export interface TaskView {
   suggestionPending: boolean;
 }
 
+export type TaskDraft = Pick<TaskView, "title" | "description" | "categoryId" | "points">;
+
 export interface CategoryView {
   id: string;
   name: string;

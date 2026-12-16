@@ -1,19 +1,24 @@
 "use client";
 
-import { Archive, ArchiveRestore, LoaderCircle } from "lucide-react";
+import { Archive, ArchiveRestore } from "lucide-react";
 import type { FC } from "react";
 import { toast } from "sonner";
 import { archiveTaskAction } from "~/actions/task";
+import { errorToast } from "~/lib/errorToast";
 import { useAction } from "~/lib/form";
-import { cn } from "~/lib/utils";
-import { Button } from "../../ui/button";
-import { undoToast } from "./bulkActions";
-import type { TaskView } from "./model";
+import { undoToast } from "~/lib/undoToast";
+import { Button } from "~/components/ui/button";
+import type { TaskView } from "~/components/admin/task/model";
 
 export const ArchiveTaskButton: FC<{ readonly task: TaskView }> = ({ task }) => {
   const archive = useAction(archiveTaskAction, {
     onSuccess: (_data, { archived }) => {
-      if (!archived) return;
+      if (!archived) {
+        toast.success(`Reactivated "${task.title}".`);
+
+        return;
+      }
+
       undoToast(
         `Archived "${task.title}".`,
         () =>
@@ -24,13 +29,11 @@ export const ArchiveTaskButton: FC<{ readonly task: TaskView }> = ({ task }) => 
         `Reactivated "${task.title}".`,
       );
     },
-    onError: (message) => {
-      toast.error(message);
-    },
+    onError: errorToast,
   });
+
   const label = `${task.archived ? "Reactivate" : "Archive"} ${task.title}`;
-  let Icon = task.archived ? ArchiveRestore : Archive;
-  if (archive.pending) Icon = LoaderCircle;
+  const Icon = task.archived ? ArchiveRestore : Archive;
 
   return (
     <Button
@@ -39,7 +42,7 @@ export const ArchiveTaskButton: FC<{ readonly task: TaskView }> = ({ task }) => 
       className="w-9 shrink-0 px-0"
       aria-label={label}
       title={label}
-      disabled={archive.pending}
+      pending={archive.pending}
       onClick={() => {
         archive.run({
           taskId: task.id,
@@ -47,7 +50,7 @@ export const ArchiveTaskButton: FC<{ readonly task: TaskView }> = ({ task }) => 
         });
       }}
     >
-      <Icon className={cn("size-4", archive.pending && "animate-spin")} />
+      <Icon aria-hidden />
     </Button>
   );
 };
