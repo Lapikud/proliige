@@ -25,11 +25,13 @@ export function createFreeipaAuthentication(): AuthenticationPort {
 
         strategy.success = (user: FreeipaUser) => {
           const identity = toIdentity(user);
+
           if (identity === null) {
             logger.warn("auth.freeipa_identity_missing_attributes", {
               username,
               returnedAttributes: Object.keys(user),
             });
+
             resolve({
               ok: false,
               reason: "Your FreeIPA account is missing required attributes.",
@@ -37,6 +39,7 @@ export function createFreeipaAuthentication(): AuthenticationPort {
 
             return;
           }
+
           resolve({
             ok: true,
             identity,
@@ -49,6 +52,7 @@ export function createFreeipaAuthentication(): AuthenticationPort {
             status,
             challenge,
           });
+
           resolve({
             ok: false,
             reason: describeChallenge(challenge),
@@ -62,6 +66,7 @@ export function createFreeipaAuthentication(): AuthenticationPort {
             clientVersion: env.FREEIPA_CLIENT_VERSION ?? "2.156 (library default)",
             timeoutMs: env.FREEIPA_TIMEOUT_MS,
           });
+
           reject(error);
         };
 
@@ -71,6 +76,7 @@ export function createFreeipaAuthentication(): AuthenticationPort {
             password,
           },
         };
+
         strategy.authenticate(request);
       });
     },
@@ -80,6 +86,7 @@ export function createFreeipaAuthentication(): AuthenticationPort {
 function toIdentity(user: FreeipaUser) {
   const ipaUniqueId = firstValue(user, "ipauniqueid");
   const uid = firstValue(user, "uid");
+
   if (ipaUniqueId === null || uid === null) {
     return null;
   }
@@ -103,6 +110,7 @@ function describeChallenge(challenge: unknown): string {
   if (typeof challenge === "string") {
     return challenge;
   }
+
   if (
     typeof challenge === "object" &&
     challenge !== null &&

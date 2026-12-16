@@ -14,7 +14,6 @@ export function createGarageObjectStorage(settings: GarageEnv): ObjectStoragePor
     endpoint: settings.GARAGE_ENDPOINT,
     region: settings.GARAGE_REGION,
     forcePathStyle: true,
-    // Otherwise the SDK signs an empty-body checksum into upload URLs and Garage rejects every photo.
     requestChecksumCalculation: "WHEN_REQUIRED",
     responseChecksumValidation: "WHEN_REQUIRED",
     credentials: {
@@ -22,7 +21,9 @@ export function createGarageObjectStorage(settings: GarageEnv): ObjectStoragePor
       secretAccessKey: settings.GARAGE_SECRET_KEY,
     },
   });
+
   const bucket = settings.GARAGE_PHOTO_BUCKET;
+
   const object = (objectKey: string) => ({
     Bucket: bucket,
     Key: objectKey,
@@ -41,6 +42,7 @@ export function createGarageObjectStorage(settings: GarageEnv): ObjectStoragePor
             },
           );
         }
+
         throw error;
       }
     },
@@ -68,6 +70,7 @@ export function createGarageObjectStorage(settings: GarageEnv): ObjectStoragePor
         if (isNotFound(error)) {
           return null;
         }
+
         throw error;
       }
     },
@@ -79,9 +82,11 @@ export function createGarageObjectStorage(settings: GarageEnv): ObjectStoragePor
           Range: `bytes=0-${length - 1}`,
         }),
       );
+
       if (!response.Body) {
         throw new Error(`Garage returned no body for ${objectKey}.`);
       }
+
       const bytes = await response.Body.transformToByteArray();
 
       return bytes.subarray(0, length);
@@ -92,12 +97,15 @@ export function createGarageObjectStorage(settings: GarageEnv): ObjectStoragePor
         client.send(new HeadObjectCommand(object(objectKey))),
         client.send(new GetObjectCommand(object(objectKey))),
       ]);
-      if (!response.Body) {
+
+      const stream = new Response(response.Body?.transformToWebStream()).body;
+
+      if (!stream) {
         throw new Error(`Garage returned no body for ${objectKey}.`);
       }
 
       return {
-        stream: response.Body.transformToWebStream() as ReadableStream<Uint8Array>,
+        stream,
         contentType: info.ContentType ?? "application/octet-stream",
         sizeBytes: info.ContentLength ?? 0,
       };

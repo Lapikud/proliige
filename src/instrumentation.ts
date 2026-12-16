@@ -7,7 +7,9 @@ export async function register(): Promise<void> {
   ) {
     return;
   }
+
   const { startWorkers } = await import("~/infra");
+
   await startWorkers();
 }
 
@@ -15,7 +17,9 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
   if (process.env.NEXT_RUNTIME !== "nodejs") {
     return;
   }
+
   const { logger } = await import("~/lib/logging/server");
+
   logger.error("server.request_error", error, {
     method: request.method,
     path: request.path,

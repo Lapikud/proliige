@@ -8,18 +8,22 @@ const text = (fallback?: string) =>
     blankIsUnset,
     fallback === undefined ? z.string().min(1) : z.string().min(1).default(fallback),
   );
+
 const optionalText = () => z.preprocess(blankIsUnset, z.string().min(1).optional());
 const url = () => z.preprocess(blankIsUnset, z.url());
 const optionalUrl = () => z.preprocess(blankIsUnset, z.url().optional());
+
 const integer = (fallback: number) =>
   z.preprocess(blankIsUnset, z.coerce.number().int().positive().default(fallback));
 
 const garageRequired = ["GARAGE_ENDPOINT", "GARAGE_ACCESS_KEY", "GARAGE_SECRET_KEY"] as const;
+
 const nextcloudSettings = [
   "NEXTCLOUD_WEBDAV_URL",
   "NEXTCLOUD_USERNAME",
   "NEXTCLOUD_PASSWORD",
 ] as const;
+
 const pushSettings = [
   "NEXT_PUBLIC_VAPID_PUBLIC_KEY",
   "VAPID_PRIVATE_KEY",
@@ -98,7 +102,6 @@ export const env = defineEnv({
 
   transform: (shape, isServer) =>
     z.object(shape).transform((values, context) => {
-      // Server variables never reach the browser, so these rules would always fail there.
       if (!isServer) {
         return values;
       }
@@ -108,7 +111,7 @@ export const env = defineEnv({
           if (values[name] === undefined) {
             context.issues.push({
               code: "custom",
-              input: undefined,
+              input: values[name],
               path: [name],
               message,
             });
@@ -124,9 +127,11 @@ export const env = defineEnv({
           message: "Seed sign-in is for local development only.",
         });
       }
+
       if (nextcloudSettings.some((name) => values[name] !== undefined)) {
         report(nextcloudSettings, "Set all Nextcloud settings or none.");
       }
+
       if (pushSettings.some((name) => values[name] !== undefined)) {
         report(pushSettings, "Set all Web Push settings or none.");
       }
@@ -136,6 +141,7 @@ export const env = defineEnv({
       }
 
       const { GARAGE_ENDPOINT, GARAGE_ACCESS_KEY, GARAGE_SECRET_KEY } = values;
+
       if (
         GARAGE_ENDPOINT === undefined ||
         GARAGE_ACCESS_KEY === undefined ||
@@ -164,6 +170,7 @@ export type GarageEnv = typeof env & {
 
 export function garageEnv(config: typeof env): GarageEnv {
   const { GARAGE_ENDPOINT, GARAGE_ACCESS_KEY, GARAGE_SECRET_KEY } = config;
+
   if (
     GARAGE_ENDPOINT === undefined ||
     GARAGE_ACCESS_KEY === undefined ||

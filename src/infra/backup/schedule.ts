@@ -8,8 +8,10 @@ export async function schedulePhotoBackup(
   backUp: () => Promise<unknown>,
 ): Promise<void> {
   const running = await boss();
+
   await ensureQueue(running, QUEUE);
   await running.schedule(QUEUE, EVERY_SUNDAY_AT_THREE, null, { tz: "Europe/Tallinn" });
+
   await running.work(QUEUE, async () => {
     await backUp();
   });

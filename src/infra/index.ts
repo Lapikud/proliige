@@ -33,7 +33,7 @@ import { createProofRepository } from "./db/proof/repo";
 import { createRecognitionRepository } from "./db/recognition/repo";
 import { createTaskRepository } from "./db/task/repo";
 import { createGarageObjectStorage } from "./storage/garage";
-import { createMemoryObjectStorage } from "./storage/memory";
+import { createMemoryObjectStorage, type StoredObject } from "./storage/memory";
 import type { PushPort } from "~/core/ports/push";
 import { createWebPush, disabledPush, type WebPush, withPush } from "./push/webPush";
 import { createBoss } from "./queue";
@@ -42,12 +42,18 @@ import { createPhotoBackupLog } from "./db/backup/repo";
 import type { BackupDestination } from "~/core/ports/backup";
 import { schedulePhotoBackup } from "./backup/schedule";
 
+declare global {
+  var storedPhotos: Map<string, StoredObject> | undefined;
+}
+
 function objectStorageFor(config: typeof env): ObjectStoragePort {
   switch (config.STORAGE_DRIVER) {
     case "garage":
       return createGarageObjectStorage(garageEnv(config));
     case "memory":
-      return createMemoryObjectStorage();
+      globalThis.storedPhotos ??= new Map();
+
+      return createMemoryObjectStorage(globalThis.storedPhotos);
   }
 }
 
@@ -57,6 +63,7 @@ function backupDestinationFor(config: typeof env): BackupDestination | null {
     NEXTCLOUD_USERNAME: username,
     NEXTCLOUD_PASSWORD: password,
   } = config;
+
   if (url === undefined || username === undefined || password === undefined) {
     return null;
   }
@@ -75,6 +82,7 @@ function webPushFor(config: typeof env): WebPush | null {
     VAPID_PRIVATE_KEY: privateKey,
     VAPID_SUBJECT: subject,
   } = config;
+
   if (publicKey === undefined || privateKey === undefined || subject === undefined) {
     return null;
   }
@@ -110,8 +118,10 @@ const push: PushPort = webPush ?? disabledPush;
 const notificationPort = withPush(createNotificationAdapter(db), push);
 const objectStorage = objectStorageFor(env);
 const session = createCookieSession(userRepository);
+
 const authentication =
   env.AUTH_DRIVER === "seed" ? createSeedAuthentication(db) : createFreeipaAuthentication();
+
 const clock: ClockPort = systemClock;
 const photoBackupLog = createPhotoBackupLog(db);
 const backupDestination = backupDestinationFor(env);
@@ -185,6 +195,7 @@ export const backupService =
 
 export async function startWorkers(): Promise<void> {
   await webPush?.startWorker();
+
   if (backupService) {
     await schedulePhotoBackup(boss, () => backupService.backUpPhotos());
   }
