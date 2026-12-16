@@ -58,11 +58,20 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Find unused files, exports and packages
+        run: pnpm lint:unused
+
       - name: Check types
         run: pnpm typecheck
 
       - name: Run tests
         run: pnpm test
+
+      - name: Install the test browser
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Run browser tests
+        run: pnpm test:browser
 
       - name: Test the deploy script
         run: scripts/ci/deploy-test.sh
