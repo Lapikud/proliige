@@ -18,7 +18,11 @@ export const createRecognitionBadgeAction = action(
 
 export const publishRecognitionAction = action(
   publishRecognitionSchema,
-  async (user, input) => recognitionService.publish(user, input),
+  async (user, { recipientId, ...input }) =>
+    recognitionService.publish(user, {
+      ...input,
+      recipientIds: [recipientId],
+    }),
   { revalidate: ["/", "/admin/tasks", "/users"] },
 );
 
