@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { FC } from "react";
-import { SuggestTaskForm } from "~/components/task/suggestForm";
+import { SuggestTaskForm } from "./_components/form";
 import { Page } from "~/components/ui/page";
 import { userCanSuggestTasks } from "~/domain/rules";
 import { categoryService } from "~/infra";

@@ -1,13 +1,13 @@
 "use client";
 
-import { Check, Clock, Lock } from "lucide-react";
+import { Check, Clock, Lock, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { type FC, type ReactNode, useState } from "react";
 import type { ProofStatus } from "~/domain/proof";
 import type { PublicUserView } from "~/domain/user";
 import { cn } from "~/lib/utils";
-import { Button } from "../ui/button";
-import { ProofForm } from "./form";
+import { Button } from "~/components/ui/button";
+import { ProofForm } from "~/components/proof/form";
 
 interface Props {
   taskId: string;
@@ -16,11 +16,12 @@ interface Props {
   photoInstructions: string | null;
   textRequired: boolean;
   reviewers: ReadonlyArray<PublicUserView>;
+  rejection: { reason: string | null } | null;
   status: ProofStatus | null;
   unavailable: string | null;
 }
 
-export const ProofPanel: FC<Props> = ({ status, unavailable, ...form }) => {
+export const ProofPanel: FC<Props> = ({ status, unavailable, rejection, ...form }) => {
   const [submitted, setSubmitted] = useState(false);
 
   if (submitted || status === "pending") {
@@ -34,10 +35,11 @@ export const ProofPanel: FC<Props> = ({ status, unavailable, ...form }) => {
           label: "See my proofs",
         }}
       >
-        You will be notified either way. My proofs shows who is reviewing it.
+        You will be notified either way. Your profile shows who is reviewing it.
       </StatePanel>
     );
   }
+
   if (status === "approved") {
     return (
       <StatePanel
@@ -53,6 +55,7 @@ export const ProofPanel: FC<Props> = ({ status, unavailable, ...form }) => {
       </StatePanel>
     );
   }
+
   if (unavailable) {
     return (
       <StatePanel
@@ -69,12 +72,25 @@ export const ProofPanel: FC<Props> = ({ status, unavailable, ...form }) => {
   }
 
   return (
-    <ProofForm
-      {...form}
-      onSubmitted={() => {
-        setSubmitted(true);
-      }}
-    />
+    <>
+      {rejection && (
+        <section className="flex items-start gap-3 rounded-2xl border border-border bg-destructive-soft p-4 shadow-card sm:p-5">
+          <RotateCcw className="mt-0.5 size-5 shrink-0" aria-hidden />
+          <div className="min-w-0">
+            <h2 className="font-bold text-foreground">Your last proof was not approved</h2>
+            <p className="text-sm whitespace-pre-wrap text-foreground/80">
+              {rejection.reason ?? "The reviewer left no reason."} Fix it and submit again below.
+            </p>
+          </div>
+        </section>
+      )}
+      <ProofForm
+        {...form}
+        onSubmitted={() => {
+          setSubmitted(true);
+        }}
+      />
+    </>
   );
 };
 

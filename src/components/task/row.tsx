@@ -7,7 +7,7 @@ import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 
 const rowClassName =
-  "flex min-h-12 min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-1.5 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "flex min-h-12 min-w-0 flex-1 items-center gap-1 rounded-lg py-1.5 pl-2 text-left hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 interface Props {
   readonly title: string;
@@ -21,7 +21,9 @@ interface Props {
   readonly href?: string;
   readonly onClick?: () => void;
   readonly "aria-label"?: string;
+  readonly leading?: ReactNode;
   readonly action?: ReactNode;
+  readonly opens?: boolean;
 }
 
 export const TaskRow: FC<Props> = ({
@@ -36,55 +38,65 @@ export const TaskRow: FC<Props> = ({
   href,
   onClick,
   "aria-label": ariaLabel,
+  leading,
   action,
+  opens = true,
 }) => {
+  const className = cn(rowClassName, muted && "text-muted-foreground");
+
   const content = (
     <>
-      <span
-        className={cn(
-          "min-w-0 grow basis-40 font-semibold wrap-break-word",
-          muted ? "text-muted-foreground" : "text-foreground",
-        )}
-      >
-        {title}
-      </span>
-      <span className="flex flex-wrap items-center gap-1.5">
-        {photoRequired && (
-          <Badge variant="brand" title="Photo required">
-            <Camera className="size-3.5" aria-hidden />
-            <span className="sr-only">Photo required</span>
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="min-w-0 grow basis-40 font-semibold wrap-break-word">{title}</span>
+        <span className="flex flex-wrap items-center gap-1.5">
+          {photoRequired && (
+            <Badge variant="brand" title="Photo required">
+              <Camera className="size-3.5" aria-hidden />
+              <span className="sr-only">Photo required</span>
+            </Badge>
+          )}
+          {textRequired && (
+            <Badge variant="brand" title="Written answer required">
+              <PenLine className="size-3.5" aria-hidden />
+              <span className="sr-only">Written answer required</span>
+            </Badge>
+          )}
+          {status}
+          <span className="text-sm text-muted-foreground">{policy}</span>
+          <Badge
+            variant="points"
+            className={cn(
+              "tabular-nums",
+              muted && "border-border bg-muted text-muted-foreground shadow-none",
+            )}
+          >
+            {points} pts
           </Badge>
-        )}
-        {textRequired && (
-          <Badge variant="brand" title="Written answer required">
-            <PenLine className="size-3.5" aria-hidden />
-            <span className="sr-only">Written answer required</span>
-          </Badge>
-        )}
-        {status}
-        <span className="text-sm text-muted-foreground">{policy}</span>
-        <Badge variant="points" className={cn("tabular-nums", muted && "opacity-60")}>
-          {points} pts
-        </Badge>
-        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+        </span>
       </span>
+      {opens && (
+        <span className="hidden w-9 shrink-0 justify-center sm:inline-flex">
+          <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+        </span>
+      )}
     </>
   );
 
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+    <div className="flex min-w-0 flex-1 items-center gap-1">
+      {leading}
       {href === undefined ? (
         <button
           type="button"
           onClick={onClick}
           aria-label={ariaLabel}
-          className={rowClassName}
+          className={className}
           disabled={disabled}
         >
           {content}
         </button>
       ) : (
-        <Link href={href} aria-label={ariaLabel} className={rowClassName}>
+        <Link href={href} aria-label={ariaLabel} className={className}>
           {content}
         </Link>
       )}
