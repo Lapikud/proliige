@@ -6,7 +6,6 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
-    // Integration tests share one database and empty it between cases.
     fileParallelism: false,
     globalSetup: ["tests/globalSetup.ts"],
     testTimeout: 20_000,
