@@ -272,11 +272,6 @@ export const TaskWorkspaceView: FC<Props> = ({
             onPublished={() => {
               setRecognitionDialogOpen(false);
             }}
-            onBadgeCreated={(badge) => {
-              setBadgeCatalog((current) =>
-                [...current, badge].sort((a, b) => a.label.localeCompare(b.label)),
-              );
-            }}
           />
         </DialogContent>
       </Dialog>

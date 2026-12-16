@@ -10,11 +10,14 @@ export function parseLinks(value: string): Array<AchievementLink> {
     .filter(Boolean)
     .map((entry) => {
       const markdown = markdownLink.exec(entry);
-      if (markdown)
+
+      if (markdown) {
         return {
           title: markdown[1]?.trim() ?? "",
           url: markdown[2] ?? "",
         };
+      }
+
       const separator = entry.indexOf("|");
 
       return separator < 0
@@ -32,8 +35,13 @@ export function parseLinks(value: string): Array<AchievementLink> {
 export function formatLinks(links: ReadonlyArray<AchievementLink>): string {
   return links
     .map(({ title, url }) => {
-      if (title === url.slice(0, 100)) return url;
-      if (!title.includes("]")) return `[${title}](${url})`;
+      if (title === url.slice(0, 100)) {
+        return url;
+      }
+
+      if (!title.includes("]")) {
+        return `[${title}](${url})`;
+      }
 
       return `${title}|${url}`;
     })

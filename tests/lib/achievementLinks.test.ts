@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { formatLinks, parseLinks } from "~/lib/achievementLinks";
 
+const siteA = "https://a.example";
+
 describe("achievement links", () => {
   it("reads commas, new lines, markdown links and title|url", () => {
     expect(
       parseLinks("https://a.example, [Recap](https://b.example)\nSlides|https://c.example"),
     ).toEqual([
       {
-        title: "https://a.example",
-        url: "https://a.example",
+        title: siteA,
+        url: siteA,
       },
       {
         title: "Recap",
@@ -24,8 +26,8 @@ describe("achievement links", () => {
   it("gives back the same links after formatting them for editing", () => {
     const links = [
       {
-        title: "https://a.example",
-        url: "https://a.example",
+        title: siteA,
+        url: siteA,
       },
       {
         title: "Recap, part 1",

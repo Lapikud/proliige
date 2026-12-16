@@ -1,289 +1,84 @@
 "use client";
 
-import { useState, type SubmitEvent } from "react";
-import Image from "next/image";
-import { ChevronDown } from "lucide-react";
-import { publishRecognitionAction, updateRecognitionAction } from "~/actions/recognition";
-import type { AchievementLink, RecognitionBadge } from "~/core/ports/recognition";
-import { useAction } from "~/lib/form";
-import { Button } from "~/components/ui/button";
-import { Card, CardContent } from "~/components/ui/card";
-import { Input, Label, Select, Switch, Textarea } from "~/components/ui/formControls";
-import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
-import { MarkdownPreview } from "~/components/ui/markdown";
-import { formatLinks, parseLinks } from "~/lib/achievementLinks";
-import { BadgeCreator } from "./badgeCreator";
-
-export interface RecognitionEditing {
-  id: string;
-  recipientName: string;
-  description: string;
-  descriptionMarkdown: boolean;
-  points: number;
-  badgeLabels: ReadonlyArray<string>;
-  links: ReadonlyArray<AchievementLink>;
-}
-
-export interface RecognitionSaved {
-  description: string;
-  descriptionMarkdown: boolean;
-  links: ReadonlyArray<AchievementLink>;
-  badges: ReadonlyArray<RecognitionBadge>;
-}
+import type { FC } from "react";
+import { useWatch } from "react-hook-form";
+import { publishRecognitionAction } from "~/actions/recognition";
+import { publishRecognitionSchema } from "~/actions/recognition/schema";
+import type { RecognitionBadge } from "~/core/ports/recognition";
+import type { PublicUserView } from "~/domain/user";
+import { useActionForm } from "~/lib/form";
+import { Button } from "../ui/button";
+import { Field, Form, FormError } from "../ui/form";
+import { Input } from "../ui/formControls";
+import { PeoplePicker } from "./peoplePicker";
+import { BadgesField, ContributionFields, LinksField, useBadgeList } from "./recognitionFields";
 
 interface Props {
-  recipients: ReadonlyArray<{ id: string; displayName: string }>;
-  badges: ReadonlyArray<RecognitionBadge>;
-  editing?: RecognitionEditing;
-  onPublished?: () => void;
-  onSaved?: (saved: RecognitionSaved) => void;
-  onBadgeCreated?: (badge: RecognitionBadge) => void;
+  readonly recipients: ReadonlyArray<PublicUserView>;
+  readonly recipient?: PublicUserView;
+  readonly badges: ReadonlyArray<RecognitionBadge>;
+  readonly onPublished: () => void;
 }
 
-export function RecognitionForm({
+export const RecognitionForm: FC<Props> = ({
   recipients,
-  badges,
-  editing,
+  recipient,
+  badges: saved,
   onPublished,
-  onSaved,
-  onBadgeCreated,
-}: Props) {
-  const [availableBadges, setAvailableBadges] = useState([...badges]);
-  const [recipientId, setRecipientId] = useState("");
-  const [description, setDescription] = useState(editing?.description ?? "");
-  const [descriptionMarkdown, setDescriptionMarkdown] = useState(
-    editing?.descriptionMarkdown ?? false,
-  );
-  const [points, setPoints] = useState(String(editing?.points ?? 5));
-  const [badgeIds, setBadgeIds] = useState<Array<string>>(() =>
-    badges.filter(({ label }) => editing?.badgeLabels.includes(label)).map(({ id }) => id),
-  );
-  const [badgePickerOpen, setBadgePickerOpen] = useState(false);
-  const [links, setLinks] = useState(editing ? formatLinks(editing.links) : "");
-  const update = useAction(updateRecognitionAction, {
-    onSuccess: (_data, input) => {
-      onSaved?.({
-        description: input.description,
-        descriptionMarkdown: input.descriptionMarkdown,
-        links: input.links,
-        badges: availableBadges.filter(({ id }) => input.badgeIds.includes(id)),
-      });
+}) => {
+  const { badges, addBadge } = useBadgeList(saved);
+
+  const { form, submit, pending } = useActionForm(
+    publishRecognitionSchema,
+    publishRecognitionAction,
+    {
+      defaultValues: {
+        recipientIds: recipient ? [recipient.id] : [],
+        description: "",
+        descriptionMarkdown: false,
+        points: 5,
+        badgeIds: [],
+        links: "",
+      },
+      onSuccess: () => {
+        form.reset();
+        onPublished();
+      },
     },
+  );
+
+  const recipientIds = useWatch({
+    control: form.control,
+    name: "recipientIds",
   });
-  const publish = useAction(publishRecognitionAction, {
-    onSuccess: () => {
-      setRecipientId("");
-      setDescription("");
-      setDescriptionMarkdown(false);
-      setPoints("5");
-      setBadgeIds([]);
-      setLinks("");
-      onPublished?.();
-    },
-  });
-
-  const action = editing ? update : publish;
-
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const parsedLinks = parseLinks(links);
-    if (editing) {
-      update.run({
-        id: editing.id,
-        description,
-        descriptionMarkdown,
-        badgeIds,
-        links: parsedLinks,
-      });
-
-      return;
-    }
-    publish.run({
-      recipientId,
-      description,
-      descriptionMarkdown,
-      points: Number(points),
-      badgeIds,
-      links: parsedLinks,
-    });
-  };
-
-  const addBadge = (badge: RecognitionBadge) => {
-    setAvailableBadges((current) =>
-      [...current, badge].sort((a, b) => a.label.localeCompare(b.label)),
-    );
-    setBadgeIds((current) => [...current, badge.id]);
-    onBadgeCreated?.(badge);
-  };
 
   return (
-    <Card>
-      <CardContent>
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          {editing ? (
-            <p className="text-sm">
-              Recognizing <span className="font-bold">{editing.recipientName}</span>
-            </p>
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="recognition-recipient">Recognize member</Label>
-              <Select
-                id="recognition-recipient"
-                required
-                value={recipientId}
-                onChange={(event) => {
-                  setRecipientId(event.target.value);
-                }}
-              >
-                <option value="">Choose an eligible member</option>
-                {recipients.map((recipient) => (
-                  <option value={recipient.id} key={recipient.id}>
-                    {recipient.displayName}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          )}
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="recognition-description">Contribution</Label>
-            <Textarea
-              id="recognition-description"
-              required
-              maxLength={2000}
-              value={description}
-              onChange={(event) => {
-                setDescription(event.target.value);
-              }}
-              placeholder="Describe what they contributed and why it mattered."
-            />
-            <div className="mt-1 flex items-center gap-2">
-              <Switch
-                id="recognition-markdown"
-                checked={descriptionMarkdown}
-                onChange={(event) => {
-                  setDescriptionMarkdown(event.target.checked);
-                }}
-              />
-              <Label htmlFor="recognition-markdown">Use markdown</Label>
-            </div>
-            {descriptionMarkdown && description.trim() && <MarkdownPreview source={description} />}
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="recognition-points">Points</Label>
-            <Input
-              id="recognition-points"
-              type="number"
-              min="1"
-              max="100000"
-              step="1"
-              required
-              disabled={editing !== undefined}
-              aria-describedby={editing ? "recognition-points-hint" : undefined}
-              value={points}
-              onChange={(event) => {
-                setPoints(event.target.value);
-              }}
-            />
-            {editing && (
-              <p id="recognition-points-hint" className="text-xs text-muted-foreground">
-                To change points, take this recognition back and publish a new one.
-              </p>
-            )}
-          </div>
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm font-bold">Badges (optional)</legend>
-            <div className="flex flex-wrap items-center gap-2">
-              <Popover open={badgePickerOpen} onOpenChange={setBadgePickerOpen}>
-                <PopoverTrigger asChild>
-                  <Button type="button" variant="outline" disabled={availableBadges.length === 0}>
-                    {badgeIds.length === 0
-                      ? "Choose badges"
-                      : `${badgeIds.length} badge${badgeIds.length === 1 ? "" : "s"} selected`}
-                    <ChevronDown aria-hidden />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                  role="group"
-                  aria-label="Available badges"
-                  className="max-h-64 w-72 gap-1 overflow-y-auto p-2"
-                >
-                  {availableBadges.map((badge) => (
-                    <label
-                      key={badge.id}
-                      className="flex cursor-pointer items-center gap-2 rounded-lg p-2 hover:bg-muted"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={badgeIds.includes(badge.id)}
-                        onChange={(event) => {
-                          setBadgeIds((current) =>
-                            event.target.checked
-                              ? [...current, badge.id]
-                              : current.filter((id) => id !== badge.id),
-                          );
-                        }}
-                      />
-                      {badge.imageUrl ? (
-                        <Image
-                          src={badge.imageUrl}
-                          alt=""
-                          width={32}
-                          height={32}
-                          unoptimized
-                          className="size-8 rounded-full object-cover"
-                        />
-                      ) : (
-                        <span aria-hidden="true" className="size-8 rounded-full bg-muted" />
-                      )}
-                      <span className="text-sm font-bold">{badge.label}</span>
-                    </label>
-                  ))}
-                </PopoverContent>
-              </Popover>
-              <BadgeCreator onCreated={addBadge} />
-            </div>
-            {badgeIds.length > 0 && (
-              <p className="text-xs text-muted-foreground">
-                Selected:{" "}
-                {availableBadges
-                  .filter(({ id }) => badgeIds.includes(id))
-                  .map(({ label }) => label)
-                  .join(", ")}
-              </p>
-            )}
-            {availableBadges.length === 0 && (
-              <p className="text-sm text-muted-foreground">No saved badges yet. Add one below.</p>
-            )}
-          </fieldset>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="recognition-links">Achievement links (optional)</Label>
-            <Textarea
-              id="recognition-links"
-              value={links}
-              onChange={(event) => {
-                setLinks(event.target.value);
-              }}
-              placeholder={
-                "Separate with commas or new lines: https://example.com, [Recap](https://example.com/recap)"
-              }
-            />
-          </div>
-          {action.error && (
-            <p role="alert" className="text-sm text-destructive">
-              {action.error}
-            </p>
-          )}
-          <Button type="submit" disabled={action.pending || (!editing && recipients.length === 0)}>
-            {editing
-              ? action.pending
-                ? "Saving…"
-                : "Save changes"
-              : action.pending
-                ? "Publishing…"
-                : "Publish recognition"}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+    <Form form={form} onSubmit={submit}>
+      {recipient ? (
+        <p className="text-sm">
+          Recognizing <span className="font-bold">{recipient.displayName}</span>
+        </p>
+      ) : (
+        <PeoplePicker people={recipients} />
+      )}
+      <ContributionFields />
+      <Field name="points" label="Points" options={{ valueAsNumber: true }}>
+        {(control) => <Input type="number" min={1} max={100_000} step={1} {...control} />}
+      </Field>
+      <BadgesField badges={badges} onCreated={addBadge} />
+      <LinksField />
+      <FormError />
+      <Button type="submit" disabled={recipientIds.length === 0} pending={pending}>
+        {publishLabel(pending, recipientIds.length)}
+      </Button>
+    </Form>
   );
+};
+
+function publishLabel(pending: boolean, count: number): string {
+  if (pending) {
+    return "Publishing…";
+  }
+
+  return count > 1 ? `Recognize ${String(count)} people` : "Publish recognition";
 }

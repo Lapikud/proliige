@@ -2,7 +2,7 @@ import Image from "next/image";
 import type { FC } from "react";
 import type { EarnedBadge } from "~/domain/feed";
 import { cn } from "~/lib/utils";
-import { Badge } from "../ui/badge";
+import { BadgeChip } from "./badgeChip";
 
 const compactLimit = 3;
 
@@ -12,7 +12,10 @@ interface Props {
 }
 
 export const EarnedBadges: FC<Props> = ({ badges, compact = false }) => {
-  if (badges.length === 0) return null;
+  if (badges.length === 0) {
+    return null;
+  }
+
   const shown = compact ? badges.slice(0, compactLimit) : badges;
   const hidden = badges.slice(shown.length);
 
@@ -22,7 +25,7 @@ export const EarnedBadges: FC<Props> = ({ badges, compact = false }) => {
       className={cn("flex list-none flex-wrap items-center p-0", compact ? "gap-1" : "gap-2")}
     >
       {shown.map((badge) => (
-        <li key={badge.id} title={badge.label}>
+        <li key={badge.id} title={badge.label} className="flex">
           {compact && badge.imageUrl ? (
             <Image
               src={badge.imageUrl}
@@ -33,19 +36,7 @@ export const EarnedBadges: FC<Props> = ({ badges, compact = false }) => {
               className="size-5 rounded-full object-cover"
             />
           ) : (
-            <Badge variant="brand" className={cn(compact ? "px-1.5 py-0" : "gap-1.5")}>
-              {badge.imageUrl && (
-                <Image
-                  src={badge.imageUrl}
-                  alt=""
-                  width={16}
-                  height={16}
-                  unoptimized
-                  className="size-4 rounded-full object-cover"
-                />
-              )}
-              {badge.label}
-            </Badge>
+            <BadgeChip badge={badge} {...(compact && { className: "px-1.5 py-0" })} />
           )}
         </li>
       ))}
