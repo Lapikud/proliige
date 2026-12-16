@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  FileCheck,
   GitPullRequest,
   House,
   ListChecks,
@@ -13,32 +12,27 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { FC } from "react";
-import type { NavItem } from "~/lib/navigation";
+import { currentNavHref, type NavItem } from "~/lib/navigation";
 import { cn } from "~/lib/utils";
 
 const icons = {
   feed: House,
   tasks: ListChecks,
-  proofs: FileCheck,
   review: GitPullRequest,
   manage: Settings2,
   profile: UserRound,
   signIn: LogIn,
 } satisfies Record<NavItem["icon"], LucideIcon>;
 
-function isCurrent(pathname: string, href: string): boolean {
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
-}
-
 export const HeaderNav: FC<{ items: ReadonlyArray<NavItem> }> = ({ items }) => {
-  const pathname = usePathname();
+  const currentHref = currentNavHref(usePathname(), items);
 
   return (
     <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
       {items
         .filter((item) => item.only !== "mobile")
         .map((item) => {
-          const current = isCurrent(pathname, item.href);
+          const current = item.href === currentHref;
 
           return (
             <Link
@@ -56,11 +50,14 @@ export const HeaderNav: FC<{ items: ReadonlyArray<NavItem> }> = ({ items }) => {
               {item.count !== undefined && item.count > 0 && (
                 <span
                   className={cn(
-                    "rounded-full px-1.5 font-mono text-[11px]",
-                    current ? "bg-foreground text-primary" : "bg-primary text-primary-foreground",
+                    "rounded-full px-1.5 font-mono text-xs",
+                    current && "bg-foreground text-primary",
+                    !current && item.quietCount && "bg-white/15 text-white",
+                    !current && !item.quietCount && "bg-primary text-primary-foreground",
                   )}
                 >
                   {item.count}
+                  <span className="sr-only"> {item.countLabel}</span>
                 </span>
               )}
             </Link>
@@ -71,7 +68,7 @@ export const HeaderNav: FC<{ items: ReadonlyArray<NavItem> }> = ({ items }) => {
 };
 
 export const TabBar: FC<{ items: ReadonlyArray<NavItem> }> = ({ items }) => {
-  const pathname = usePathname();
+  const currentHref = currentNavHref(usePathname(), items);
   const tabs = items.filter((item) => item.only !== "desktop");
 
   return (
@@ -81,7 +78,7 @@ export const TabBar: FC<{ items: ReadonlyArray<NavItem> }> = ({ items }) => {
       style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
     >
       {tabs.map((item) => {
-        const current = isCurrent(pathname, item.href);
+        const current = item.href === currentHref;
         const Icon = icons[item.icon];
 
         return (
@@ -102,8 +99,14 @@ export const TabBar: FC<{ items: ReadonlyArray<NavItem> }> = ({ items }) => {
             >
               <Icon aria-hidden="true" className="size-6" />
               {item.count !== undefined && item.count > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-4 rounded-full bg-foreground px-1 text-center font-mono text-[10px] leading-4 text-primary">
+                <span
+                  className={cn(
+                    "absolute -top-1 -right-1 min-w-4 rounded-full px-1 text-center font-mono text-xs leading-4",
+                    item.quietCount ? "bg-foreground text-white" : "bg-foreground text-primary",
+                  )}
+                >
                   {item.count}
+                  <span className="sr-only"> {item.countLabel}</span>
                 </span>
               )}
             </span>

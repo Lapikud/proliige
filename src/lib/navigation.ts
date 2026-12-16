@@ -2,21 +2,28 @@ import {
   userCanBrowseTasks,
   userCanManageTasks,
   userCanReviewProofs,
-  userCanSubmitProof,
   userCanSuggestTasks,
 } from "~/domain/rules";
 import type { User } from "~/domain/user";
+
+type NavIcon = "feed" | "tasks" | "review" | "manage" | "profile" | "signIn";
 
 export interface NavItem {
   href: string;
   label: string;
   shortLabel?: string;
-  icon: "feed" | "tasks" | "proofs" | "review" | "manage" | "profile" | "signIn";
+  icon: NavIcon;
   count?: number;
+  countLabel?: string;
+  quietCount?: boolean;
   only?: "desktop" | "mobile";
 }
 
-export function navItemsFor(user: User | null, reviewRequests = 0): Array<NavItem> {
+export function navItemsFor(
+  user: User | null,
+  reviewRequests = 0,
+  pendingProofs = 0,
+): Array<NavItem> {
   const items: Array<NavItem | false> = [
     {
       href: "/",
@@ -35,20 +42,16 @@ export function navItemsFor(user: User | null, reviewRequests = 0): Array<NavIte
         shortLabel: "Suggest",
         icon: "tasks",
       },
-    userCanSubmitProof(user) && {
-      href: "/proofs",
-      label: "My proofs",
-      shortLabel: "Proofs",
-      icon: "proofs",
-    },
     userCanReviewProofs(user) && {
       href: "/admin/review",
       label: "Review",
       icon: "review",
-      count: reviewRequests,
+      count: reviewRequests > 0 ? reviewRequests : pendingProofs,
+      countLabel: reviewRequests > 0 ? "requested from you" : "waiting for review",
+      quietCount: reviewRequests === 0,
     },
     userCanManageTasks(user) && {
-      href: "/admin/tasks",
+      href: "/admin",
       label: "Manage",
       icon: "manage",
     },
@@ -69,10 +72,21 @@ export function navItemsFor(user: User | null, reviewRequests = 0): Array<NavIte
   return items.filter((item) => item !== false);
 }
 
+export function currentNavHref(
+  pathname: string,
+  items: ReadonlyArray<Pick<NavItem, "href">>,
+): string | undefined {
+  return items
+    .map(({ href }) => href)
+    .filter((href) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`)))
+    .toSorted((a, b) => b.length - a.length)[0];
+}
+
 export function startPageFor(user: User): string {
   if (userCanReviewProofs(user)) {
     return "/admin/review";
   }
+
   if (userCanBrowseTasks(user)) {
     return "/tasks";
   }

@@ -13,18 +13,21 @@ import { Button } from "./ui/button";
 
 export const Navbar: FC = async () => {
   const user = await getUser();
-  const reviewRequests = userCanReviewProofs(user)
-    ? (await proofService.listPendingProofs(user)).filter((entry) =>
-        entry.requestedReviewers.some((reviewer) => reviewer.id === user.id),
-      ).length
-    : 0;
-  const items = navItemsFor(user, reviewRequests);
+
+  const [reviewRequests, pendingProofs] = userCanReviewProofs(user)
+    ? await Promise.all([
+        proofService.countMyReviewRequests(user),
+        proofService.countPendingProofs(user),
+      ])
+    : [0, 0];
+
+  const items = navItemsFor(user, reviewRequests, pendingProofs);
 
   return (
     <>
       <div className="sticky top-0 z-50">
-        <header className="relative bg-ink text-white">
-          <div className="relative z-10 mx-auto flex h-16 w-full max-w-5xl items-center gap-4 px-4 sm:px-6 md:h-(--nav-h)">
+        <header className="relative bg-ink pt-safe-area-top text-white">
+          <div className="relative z-10 mx-auto flex h-16 w-full max-w-5xl items-center gap-4 px-4 sm:px-6 md:h-(--nav-h) 2xl:max-w-6xl">
             <Link href="/" className="shrink-0 rounded-lg">
               <Image
                 src="/brand/lapikud-logo-light.svg"
@@ -56,14 +59,17 @@ export const Navbar: FC = async () => {
                   <Link
                     href={`/users/${user.id}`}
                     aria-label="View your profile"
-                    className="rounded-full lg:hidden"
+                    className="rounded-full p-1.5 lg:hidden"
                   >
                     <UserAvatar
                       name={user.displayName}
                       className="size-8 bg-primary text-primary-foreground ring-2 ring-primary ring-offset-2 ring-offset-foreground"
                     />
                   </Link>
-                  <SignOutButton className="hidden text-white hover:bg-white/10 md:inline-flex" />
+                  <SignOutButton
+                    iconOnly
+                    className="hidden text-white hover:bg-white/10 md:inline-flex"
+                  />
                 </>
               ) : (
                 <Button asChild size="sm" variant="outline" className="hidden md:inline-flex">
