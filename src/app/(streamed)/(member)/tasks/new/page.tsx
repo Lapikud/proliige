@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { FC } from "react";
-import { OwnTaskForm } from "~/components/proof/ownTaskForm";
+import { OwnTaskForm } from "./_components/ownTaskForm";
 import { Page } from "~/components/ui/page";
 import { categoryService, proofService } from "~/infra";
 import { userCanAddOwnTask } from "~/domain/rules";
@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: "Add your own task" };
 
 const NewOwnTaskPage: FC = async () => {
   const user = await requireUser(userCanAddOwnTask);
+
   const [categories, reviewers] = await Promise.all([
     categoryService.listFeedCategories(user),
     proofService.listReviewers(user),

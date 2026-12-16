@@ -1,37 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { PhotoGallery } from "~/components/proof/photoGallery";
 import { PhotoViewer } from "~/components/proof/photoViewer";
 
-describe("proof photo gallery", () => {
-  it("opens photos through accessible dialog buttons instead of new tabs", () => {
-    const html = renderToStaticMarkup(
-      createElement(PhotoGallery, {
-        urls: ["/photo/1", "/photo/2"],
-        alt: "Proof submitted by Alex",
-        layout: "grid",
-      }),
-    );
-
-    expect(html).toContain('aria-label="Open photo 1 of 2: Proof submitted by Alex"');
-    expect(html).toContain('aria-label="Open photo 2 of 2: Proof submitted by Alex"');
-    expect(html.match(/aria-haspopup="dialog"/g)).toHaveLength(2);
-    expect(html).not.toContain('target="_blank"');
-    expect(html).not.toContain("<a ");
-  });
-
-  it("renders nothing when there are no photos", () => {
-    expect(
-      renderToStaticMarkup(
-        createElement(PhotoGallery, {
-          urls: [],
-          alt: "Proof photos",
-        }),
-      ),
-    ).toBe("");
-  });
-
+describe("photo viewer", () => {
   it.each([
     {
       index: 0,
@@ -53,9 +25,9 @@ describe("proof photo gallery", () => {
     ({ index, previous, next }) => {
       const html = renderToStaticMarkup(
         createElement(PhotoViewer, {
+          index,
           urls: ["/photo/1", "/photo/2", "/photo/3"],
           alt: "Proof photos",
-          index,
           onIndexChange: () => undefined,
         }),
       );

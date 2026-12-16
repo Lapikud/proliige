@@ -53,9 +53,17 @@ export const PhotoViewer: FC<Props> = ({ urls, alt, index, onIndexChange, classN
 
 export function photoKeys(index: number, count: number, onIndexChange: (index: number) => void) {
   return (event: KeyboardEvent) => {
-    if (event.target instanceof HTMLElement && event.target.closest("input, textarea")) return;
-    if (event.key === "ArrowLeft" && index > 0) onIndexChange(index - 1);
-    if (event.key === "ArrowRight" && index < count - 1) onIndexChange(index + 1);
+    if (event.target instanceof HTMLElement && event.target.closest("input, textarea")) {
+      return;
+    }
+
+    if (event.key === "ArrowLeft" && index > 0) {
+      onIndexChange(index - 1);
+    }
+
+    if (event.key === "ArrowRight" && index < count - 1) {
+      onIndexChange(index + 1);
+    }
   };
 }
 

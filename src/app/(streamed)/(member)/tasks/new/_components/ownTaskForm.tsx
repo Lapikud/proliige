@@ -7,11 +7,12 @@ import { ownTaskSchema } from "~/actions/proof/schema";
 import type { Category } from "~/domain/task";
 import type { PublicUserView } from "~/domain/user";
 import { useActionForm } from "~/lib/form";
-import { Button } from "../ui/button";
-import { Input, Select, Textarea } from "../ui/formControls";
-import { Field, Form, FormActions, FormError } from "../ui/form";
-import { ReviewerPicker } from "./form";
-import { PhotoPicker } from "./photoPicker";
+import { Button } from "~/components/ui/button";
+import { Input, Textarea } from "~/components/ui/formControls";
+import { Field, Form, FormActions, FormError } from "~/components/ui/form";
+import { ReviewerPicker } from "~/components/proof/form";
+import { PhotoPicker } from "~/components/proof/photoPicker";
+import { CategorySelect } from "~/components/task/categorySelect";
 
 interface Props {
   categories: ReadonlyArray<Category>;
@@ -20,12 +21,13 @@ interface Props {
 
 export const OwnTaskForm: FC<Props> = ({ categories, reviewers }) => {
   const router = useRouter();
-  const [proofRef] = useState(() => crypto.randomUUID());
+  const [uploading, setUploading] = useState(false);
+
   const { form, submit, pending } = useActionForm(ownTaskSchema, addOwnTaskAction, {
     defaultValues: {
       title: "",
       description: "",
-      categoryId: categories[0]?.id ?? "",
+      categoryId: "",
       points: 5,
       objectKeys: [],
       reviewerIds: [],
@@ -49,15 +51,7 @@ export const OwnTaskForm: FC<Props> = ({ categories, reviewers }) => {
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field name="categoryId" label="Category">
-          {(control) => (
-            <Select {...control}>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </Select>
-          )}
+          {(control) => <CategorySelect categories={categories} {...control} />}
         </Field>
         <Field
           name="points"
@@ -69,15 +63,24 @@ export const OwnTaskForm: FC<Props> = ({ categories, reviewers }) => {
         </Field>
       </div>
       <section className="flex flex-col gap-2">
-        <h3 className="text-sm font-bold">
+        <h2 className="text-sm font-bold">
           Photos <span className="font-normal text-muted-foreground">· optional</span>
-        </h3>
-        <PhotoPicker proofRef={proofRef} instructions={null} />
+        </h2>
+        <PhotoPicker instructions={null} required={false} onUploadingChange={setUploading} />
       </section>
-      {reviewers.length > 0 && <ReviewerPicker reviewers={reviewers} />}
+      <ReviewerPicker reviewers={reviewers} />
       <FormError />
       <FormActions className="justify-end border-t border-border pt-4">
-        <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={pending}>
+        {uploading && (
+          <p className="text-sm text-muted-foreground">Waiting for photos to upload…</p>
+        )}
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full sm:w-auto"
+          disabled={uploading}
+          pending={pending}
+        >
           {pending ? "Sending…" : "Submit for review"}
         </Button>
       </FormActions>
