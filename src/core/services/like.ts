@@ -26,5 +26,3 @@ export function createLikeService({ likes, proofs, recognitions, clock }: Deps) 
     }),
   };
 }
-
-export type LikeService = ReturnType<typeof createLikeService>;

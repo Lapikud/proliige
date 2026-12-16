@@ -1,5 +1,5 @@
 import { isOnFeed, type PhotoRef } from "~/domain/proof";
-import { forbidden, notFound, validation } from "~/domain/errors";
+import { forbidden, notFound, proofNotFound, validation } from "~/domain/errors";
 import {
   buildPhotoObjectKey,
   describePhotoFailure,
@@ -33,14 +33,17 @@ export function createPhotoService(deps: PhotoServiceDeps) {
           input.bytes.subarray(0, SNIFF_LENGTH),
           input.bytes.length,
         );
+
         if (!result.ok) {
           throw validation(describePhotoFailure(result.failure));
         }
+
         const objectKey = buildPhotoObjectKey(
           user.id,
           input.proofRef,
           extensionForContentType(result.contentType),
         );
+
         await deps.storage.put(objectKey, input.bytes, result.contentType);
 
         return { objectKey };
@@ -48,27 +51,53 @@ export function createPhotoService(deps: PhotoServiceDeps) {
     ),
 
     async verifyPhotos(objectKeys: ReadonlyArray<string>): Promise<Array<PhotoRef>> {
-      const refs: Array<PhotoRef> = [];
-      for (const objectKey of objectKeys) {
-        const info = await deps.storage.stat(objectKey);
-        if (info === null) {
+      const checked = await Promise.all(
+        objectKeys.map(async (objectKey) => {
+          const info = await deps.storage.stat(objectKey);
+
+          if (info === null) {
+            return {
+              objectKey,
+              missing: true as const,
+            };
+          }
+
+          const leading = await deps.storage.readLeadingBytes(objectKey, SNIFF_LENGTH);
+
+          return {
+            objectKey,
+            info,
+            result: validatePhotoBytes(leading, info.sizeBytes),
+          };
+        }),
+      );
+
+      const present = checked.map((item) => {
+        if ("missing" in item) {
           throw validation("An uploaded photo could not be found. Try again.");
         }
-        const leading = await deps.storage.readLeadingBytes(objectKey, SNIFF_LENGTH);
-        const result = validatePhotoBytes(leading, info.sizeBytes);
-        if (!result.ok) {
-          await deps.storage.remove(objectKey).catch(() => undefined);
-          throw validation(describePhotoFailure(result.failure));
-        }
-        refs.push({
-          objectKey,
 
-          contentType: result.contentType,
-          sizeBytes: info.sizeBytes,
-        });
+        return item;
+      });
+
+      const refused = present.find(({ result }) => !result.ok);
+
+      if (refused && !refused.result.ok) {
+        await deps.storage.remove(refused.objectKey).catch(() => undefined);
+        throw validation(describePhotoFailure(refused.result.failure));
       }
 
-      return refs;
+      return present.flatMap(({ objectKey, info, result }) =>
+        result.ok
+          ? [
+              {
+                objectKey,
+                contentType: result.contentType,
+                sizeBytes: info.sizeBytes,
+              },
+            ]
+          : [],
+      );
     },
 
     openPhoto: guard(
@@ -81,17 +110,20 @@ export function createPhotoService(deps: PhotoServiceDeps) {
         },
       ) => {
         const found = await deps.proofs.findForFeed(input.proofId);
+
         if (found === null) {
-          throw notFound("That proof does not exist.");
+          throw proofNotFound();
         }
 
         const photos = await deps.proofs.listPhotos(found.proof.id);
         const match = photos.find((e) => e.id === input.photoId);
+
         if (match === undefined) {
           throw notFound("That photo is not part of this proof.");
         }
 
         const onFeed = isOnFeed(found.proof, { showOnFeed: found.taskShowOnFeed });
+
         if (
           !userCanViewPhoto(user, {
             userId: found.proof.userId,

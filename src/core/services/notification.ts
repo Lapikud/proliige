@@ -11,8 +11,8 @@ interface Deps {
 
 export function createNotificationService({ notifications, push }: Deps) {
   return {
-    listNotifications: guard(userCanReadNotifications, (user, limit?: number) =>
-      notifications.list(user.id, limit ?? 50),
+    listNotifications: guard(userCanReadNotifications, (user, limit: number | undefined = 50) =>
+      notifications.list(user.id, limit),
     ),
 
     countUnreadNotifications: guard(userCanReadNotifications, (user) =>
@@ -47,5 +47,3 @@ export function createNotificationService({ notifications, push }: Deps) {
     ),
   };
 }
-
-export type NotificationService = ReturnType<typeof createNotificationService>;

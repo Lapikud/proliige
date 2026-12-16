@@ -2,6 +2,7 @@ import { notFound } from "~/domain/errors";
 import {
   userCanExcludeOtherUsers,
   userCanFindProfilesByUsername,
+  userCanManagePixels,
   userCanViewProfiles,
 } from "~/domain/rules";
 import { toProfileView, type UserProfileView } from "~/domain/user";
@@ -23,7 +24,7 @@ export function createUserService({ users }: Deps) {
       ): Promise<UserProfileView | null> => {
         const user = await users.findById(userId, options);
 
-        return user === null ? null : toProfileView(user);
+        return user && toProfileView(user);
       },
     ),
 
@@ -36,9 +37,11 @@ export function createUserService({ users }: Deps) {
       ): Promise<UserProfileView | null> => {
         const user = await users.findByUid(uid, options);
 
-        return user === null ? null : toProfileView(user);
+        return user && toProfileView(user);
       },
     ),
+
+    listPixels: guard(userCanManagePixels, () => users.listPixels()),
 
     setExcluded: guard(
       userCanExcludeOtherUsers,
@@ -47,12 +50,13 @@ export function createUserService({ users }: Deps) {
           userId,
           excluded,
         });
-        if (profile === null) throw notFound("That user does not exist.");
+
+        if (profile === null) {
+          throw notFound("That user does not exist.");
+        }
 
         return toProfileView(profile);
       },
     ),
   };
 }
-
-export type UserService = ReturnType<typeof createUserService>;

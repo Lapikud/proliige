@@ -44,12 +44,21 @@ export interface ProofRepository {
     now: Date;
   }): Promise<Proof>;
 
+  requestReviewers(input: {
+    proofId: string;
+    userId: string;
+    reviewerIds: ReadonlyArray<string>;
+    now: Date;
+  }): Promise<{ taskId: string; addedIds: ReadonlyArray<string> }>;
+
   getStanding(input: { taskId: string; userId: string }): Promise<UserStanding>;
 
   findById(id: string): Promise<Proof | null>;
   findForFeed(id: string): Promise<{ proof: Proof; taskShowOnFeed: boolean } | null>;
   findWithContext(id: string): Promise<ProofWithContext | null>;
   listPending(filters?: ProofFilters): Promise<Array<ProofWithContext>>;
+  countReviewRequests(reviewerId: string): Promise<number>;
+  countPending(): Promise<number>;
 
   listReviewed(limit?: number, filters?: ProofFilters): Promise<Array<ProofWithContext>>;
   listForUser(userId: string): Promise<Array<ProofWithContext>>;
@@ -60,6 +69,8 @@ export interface ProofRepository {
     alreadyReviewed: boolean;
     pointsAwarded: number;
   }>;
+
+  undoApproval(input: { proofId: string; approvedSince: Date }): Promise<Proof>;
 
   reject(input: {
     proofId: string;

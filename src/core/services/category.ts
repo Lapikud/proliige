@@ -41,15 +41,19 @@ function slugify(value: string): string {
   const normalized = value
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, "-");
+    .replaceAll(/[̀-ͯ]/g, "")
+    .replaceAll(/[^a-z0-9]+/g, "-");
+
   let start = 0;
   let end = normalized.length;
 
-  while (start < end && normalized.charCodeAt(start) === 45) start += 1;
-  while (end > start && normalized.charCodeAt(end - 1) === 45) end -= 1;
+  while (start < end && normalized.codePointAt(start) === 45) {
+    start += 1;
+  }
+
+  while (end > start && normalized.codePointAt(end - 1) === 45) {
+    end -= 1;
+  }
 
   return normalized.slice(start, end);
 }
-
-export type CategoryService = ReturnType<typeof createCategoryService>;

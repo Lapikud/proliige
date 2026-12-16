@@ -1,10 +1,9 @@
-import { feedConfig } from "~/config/feed";
 import {
   describeCommentFailure,
-  isRateLimited,
   normaliseCommentBody,
   rateLimitRetryAt,
   validateCommentBody,
+  rateLimitWindowStart,
 } from "~/domain/comment";
 import { forbidden, notFound, rateLimited, validation } from "~/domain/errors";
 import { userCanDeleteComment, userCanReactToProofs, userCanViewFeed } from "~/domain/rules";
@@ -53,30 +52,33 @@ export function createCommentService({
           input.proofId,
           user,
         );
+
         const proofId = post.kind === "proof" ? post.id : null;
 
         const failure = validateCommentBody(input.body);
+
         if (failure !== null) {
           throw validation(describeCommentFailure(failure));
         }
 
         const now = clock.now();
-        const windowStart = new Date(
-          now.getTime() - feedConfig.commentRateLimit.windowSeconds * 1000,
-        );
-        const recent = await comments.recentCommentTimes(user.id, windowStart);
-        if (isRateLimited(recent, now)) {
+
+        const recent = await comments.recentCommentTimes(user.id, rateLimitWindowStart(now));
+        const retryAt = rateLimitRetryAt(recent, now);
+
+        if (retryAt !== null) {
           throw rateLimited("You're commenting too quickly. Try again shortly.", {
-            retryAt: rateLimitRetryAt(recent, now)?.toISOString(),
+            retryAt: retryAt.toISOString(),
           });
         }
 
         const earlier = await comments.listComments(post);
+
         const comment = await comments.addComment({
           post,
+          now,
           userId: user.id,
           body: normaliseCommentBody(input.body),
-          now,
         });
 
         if (ownerId !== user.id) {
@@ -96,14 +98,15 @@ export function createCommentService({
             .map((earlierComment) => earlierComment.author.id)
             .filter((authorId) => authorId !== user.id && authorId !== ownerId),
         );
+
         await notifications.publishMany(
           [...thread].map((recipientUserId) => ({
             recipientUserId,
+            proofId,
+            taskId,
             type: "proof_commented" as const,
             title: "New reply",
             message: `${user.displayName} replied in a thread you commented on.`,
-            proofId,
-            taskId,
           })),
         );
 
@@ -113,15 +116,16 @@ export function createCommentService({
 
     deleteComment: guard(userCanReactToProofs, async (user, commentId: string) => {
       const comment = await comments.findComment(commentId);
+
       if (comment?.deletedAt !== null) {
         throw notFound("That comment does not exist.");
       }
+
       if (!userCanDeleteComment(user, comment)) {
         throw forbidden("You can only delete your own comments.");
       }
+
       await comments.softDeleteComment(commentId, clock.now());
     }),
   };
 }
-
-export type CommentService = ReturnType<typeof createCommentService>;
