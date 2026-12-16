@@ -1,12 +1,11 @@
 "use client";
 
 import "./globals.css";
-import type { FC } from "react";
+import { type FC, useEffect } from "react";
 import { Document } from "~/components/document";
 import { Button } from "~/components/ui/button";
 import { StatusPage } from "~/components/ui/feedback";
 import { reportClientError } from "~/lib/logging/client";
-import { useEffect } from "react";
 
 interface Props {
   error: Error & { digest?: string };

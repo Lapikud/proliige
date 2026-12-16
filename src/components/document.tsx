@@ -8,11 +8,13 @@ const lato = Lato({
   subsets: ["latin", "latin-ext"],
   weight: ["300", "400", "700"],
 });
+
 const syncopate = Syncopate({
   variable: "--font-syncopate",
   subsets: ["latin"],
   weight: ["400", "700"],
 });
+
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
   subsets: ["latin", "latin-ext"],
@@ -30,7 +32,12 @@ export const Document: FC<Props> = ({ children }) => (
   >
     <body className="flex min-h-full flex-col font-sans text-foreground">
       {children}
-      <Toaster position="bottom-right" closeButton richColors />
+      <Toaster
+        position="bottom-right"
+        mobileOffset={{ bottom: "var(--mobile-toast-bottom)" }}
+        closeButton
+        richColors
+      />
     </body>
   </html>
 );
