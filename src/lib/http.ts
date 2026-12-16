@@ -2,6 +2,8 @@ import { type DomainError, isDomainError } from "~/domain/errors";
 import { logger } from "~/lib/logging/server";
 import { randomUUID } from "node:crypto";
 
+const requestIdHeader = "x-request-id";
+
 const statusByCode: Record<DomainError["code"], number> = {
   UNAUTHENTICATED: 401,
   FORBIDDEN: 403,
@@ -13,11 +15,13 @@ const statusByCode: Record<DomainError["code"], number> = {
 
 export function route<Context>(handler: (request: Request, context: Context) => Promise<Response>) {
   return async (request: Request, context: Context): Promise<Response> => {
-    const requestId = request.headers.get("x-request-id") ?? randomUUID();
+    const requestId = request.headers.get(requestIdHeader) ?? randomUUID();
+
     try {
       const response = await handler(request, context);
       const headers = new Headers(response.headers);
-      headers.set("x-request-id", requestId);
+
+      headers.set(requestIdHeader, requestId);
 
       return new Response(response.body, {
         status: response.status,
@@ -25,13 +29,17 @@ export function route<Context>(handler: (request: Request, context: Context) => 
         headers,
       });
     } catch (error) {
-      logger.error("route.unhandled_error", error, {
-        method: request.method,
-        path: new URL(request.url).pathname,
-        requestId,
-      });
+      if (!isDomainError(error)) {
+        logger.error("route.unhandled_error", error, {
+          method: request.method,
+          path: new URL(request.url).pathname,
+          requestId,
+        });
+      }
+
       const response = errorResponse(error);
-      response.headers.set("x-request-id", requestId);
+
+      response.headers.set(requestIdHeader, requestId);
 
       return response;
     }

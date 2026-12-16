@@ -9,16 +9,18 @@ export function reportClientError(error: unknown, context: LogContext = {}): voi
   const serialized = serializeError(error);
   const source = typeof context.source === "string" ? context.source : "client";
   const name = typeof serialized.name === "string" ? serialized.name : "Error";
+
   const message =
     typeof serialized.message === "string"
       ? serialized.message
-      : serialized.message === undefined
-        ? "Unknown error"
-        : JSON.stringify(serialized.message);
+      : JSON.stringify(serialized.message ?? "Unknown error");
+
   const fingerprint = `${source}:${name}:${message}`;
+
   if (reported.has(fingerprint)) {
     return;
   }
+
   reported.add(fingerprint);
 
   toast.error("Something went wrong", {
@@ -38,10 +40,4 @@ export function reportClientError(error: unknown, context: LogContext = {}): voi
     }),
     keepalive: true,
   }).catch(() => undefined);
-}
-
-export function reportClientWarning(message: string, context: LogContext = {}): void {
-  if (process.env.NODE_ENV !== "production") {
-    console.warn(`[client.warn] ${message}`, context);
-  }
 }

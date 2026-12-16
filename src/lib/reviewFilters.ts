@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ProofFilters } from "~/domain/proof";
-import { taskPolicies } from "~/domain/task";
+import { taskPolicies, type TaskPolicy } from "~/domain/task";
 
 const reviewQuerySchema = z.object({
   category: z.uuid().optional().catch(undefined),
@@ -11,8 +11,24 @@ const reviewQuerySchema = z.object({
 
 export type ReviewView = z.output<typeof reviewQuerySchema>["view"];
 
+export interface ReviewFilterValues {
+  readonly categoryId?: string | undefined;
+  readonly policy?: TaskPolicy | undefined;
+  readonly ownTask?: boolean | undefined;
+}
+
+export const toProofFilters = ({
+  categoryId,
+  policy,
+  ownTask,
+}: ReviewFilterValues): ProofFilters => ({
+  ...(categoryId !== undefined && { categoryIds: [categoryId] }),
+  ...(policy !== undefined && { policies: [policy] }),
+  ...(ownTask !== undefined && { origins: [ownTask ? "own" : "listed"] }),
+});
+
 export function readReviewQuery(params: Record<string, string | Array<string> | undefined>): {
-  filters: ProofFilters;
+  filters: ReviewFilterValues;
   view: ReviewView;
 } {
   const query = reviewQuerySchema.parse(params);
@@ -27,7 +43,7 @@ export function readReviewQuery(params: Record<string, string | Array<string> | 
   };
 }
 
-export function reviewHref(filters: ProofFilters, view?: ReviewView): string {
+export function reviewHref(filters: ReviewFilterValues, view?: ReviewView): string {
   const params = new URLSearchParams();
   if (view !== undefined) params.set("view", view);
   if (filters.categoryId !== undefined) params.set("category", filters.categoryId);

@@ -22,10 +22,12 @@ describe("logging data safety", () => {
 
   it("serializes errors without losing the stack", () => {
     const error = new Error("broken");
+
     expect(serializeError(error)).toMatchObject({
       name: "Error",
       message: "broken",
     });
+
     expect(serializeError(error)).toHaveProperty("stack");
   });
 
@@ -33,6 +35,7 @@ describe("logging data safety", () => {
     const driver = Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:5432"), {
       code: "ECONNREFUSED",
     });
+
     const query = new Error("Failed query: select 1", { cause: driver });
 
     expect(serializeError(query)).toMatchObject({
