@@ -1,20 +1,32 @@
 import { z } from "zod";
+import { parseLinks } from "~/lib/achievementLinks";
+import { hasDuplicates } from "~/domain/duplicates";
+import { textUpTo } from "~/actions/text";
 
 const linkSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(1, "Give each achievement link a title.")
-    .max(100, "Keep link titles under 100 characters."),
+  title: textUpTo(100, "link titles").min(1, "Give each achievement link a title."),
   url: z.url("Achievement links must be full URLs like https://example.com.").max(2000),
 });
 
+const linksSchema = z.array(linkSchema).max(10, "Add at most 10 achievement links.");
+
+const linksText = z.string().transform((value, context) => {
+  const links = linksSchema.safeParse(parseLinks(value));
+
+  if (links.success) {
+    return links.data;
+  }
+
+  context.addIssue({
+    code: "custom",
+    message: links.error.issues[0]?.message ?? "Check the achievement links.",
+  });
+
+  return z.NEVER;
+});
+
 export const createRecognitionBadgeSchema = z.object({
-  label: z
-    .string()
-    .trim()
-    .min(1, "Give the badge a name.")
-    .max(60, "Keep the badge name under 60 characters."),
+  label: textUpTo(60, "the badge name").min(1, "Give the badge a name."),
   imageUrl: z
     .union([
       z.literal(""),
@@ -24,28 +36,28 @@ export const createRecognitionBadgeSchema = z.object({
 });
 
 export const publishRecognitionSchema = z.object({
-  recipientId: z.uuid("Choose a member to recognize."),
-  description: z
-    .string()
-    .trim()
-    .min(1, "Describe the contribution.")
-    .max(2000, "Keep the description under 2000 characters."),
+  recipientIds: z
+    .array(z.uuid())
+    .min(1, "Choose at least one pixel to recognize.")
+    .max(500, "Recognize at most 500 pixels at once.")
+    .refine((ids) => !hasDuplicates(ids), "Choose each pixel only once."),
+  description: textUpTo(2000, "the description").min(1, "Describe the contribution."),
   descriptionMarkdown: z.boolean(),
   points: z
     .number("Enter a number.")
     .int("Points must be a whole number.")
     .positive("Points must be more than 0.")
-    .max(100000, "Points can be at most 100000."),
+    .max(100_000, "Points can be at most 100000."),
   badgeIds: z
     .array(z.uuid())
     .max(10, "Choose at most 10 badges.")
-    .refine((ids) => new Set(ids).size === ids.length, "Choose each badge only once."),
-  links: z.array(linkSchema).max(10, "Add at most 10 achievement links."),
+    .refine((ids) => !hasDuplicates(ids), "Choose each badge only once."),
+  links: linksText,
 });
 
 export const updateRecognitionSchema = publishRecognitionSchema
   .omit({
-    recipientId: true,
+    recipientIds: true,
     points: true,
   })
   .extend({ id: z.uuid() });

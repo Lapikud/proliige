@@ -1,9 +1,26 @@
 "use server";
 
-import { toCommentView } from "~/components/feed/model";
-import { commentService, likeService, proofService } from "~/infra";
+import { toCommentView, toFeedEntryView } from "~/lib/feedView";
+import { userCanModeratePosts, userCanReactToProofs } from "~/domain/rules";
+import { commentService, feedService, likeService, proofService } from "~/infra";
 import { action } from "~/lib/action";
-import { commentSchema, deleteCommentSchema, likeSchema, reportSchema } from "./schema";
+import {
+  commentSchema,
+  deleteCommentSchema,
+  likeSchema,
+  openPostSchema,
+  reportSchema,
+} from "./schema";
+
+export const openPostAction = action(openPostSchema, async (user, { postId }) => {
+  const entry = await feedService.getPost(user, postId);
+
+  return {
+    entry: toFeedEntryView(entry),
+    canReact: userCanReactToProofs(user),
+    readOnly: entry.offFeed !== null && !userCanModeratePosts(user),
+  };
+});
 
 export const toggleLikeAction = action(likeSchema, (user, { proofId }) =>
   likeService.toggleLike(user, proofId),

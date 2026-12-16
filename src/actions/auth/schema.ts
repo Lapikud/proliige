@@ -7,5 +7,3 @@ export const loginSchema = z.object({
 }) satisfies z.ZodType<Credentials>;
 
 export const logoutSchema = z.object({});
-
-export type LoginValues = z.infer<typeof loginSchema>;

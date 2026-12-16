@@ -4,13 +4,16 @@ import { markAllReadAction } from "~/actions/notification";
 import { notificationService } from "~/infra";
 
 vi.mock("server-only", () => ({}));
+
 vi.mock("next/cache", () => ({
   refresh: vi.fn(),
   revalidatePath: vi.fn(),
 }));
+
 vi.mock("next/navigation", () => ({ unstable_rethrow: vi.fn() }));
 vi.mock("~/lib/user", () => ({ getUser: vi.fn().mockResolvedValue({ id: "member-1" }) }));
 vi.mock("~/lib/logging/server", () => ({ logger: { error: vi.fn() } }));
+
 vi.mock("~/infra", () => ({
   notificationService: { markAllNotificationsRead: vi.fn() },
 }));
@@ -28,16 +31,15 @@ describe("mark all notifications read action", () => {
       return Promise.resolve();
     });
 
-    expect(await markAllReadAction({})).toEqual({
-      ok: true,
-      data: undefined,
-    });
+    expect(await markAllReadAction({})).toEqual({ ok: true });
+
     expect(notificationService.markAllNotificationsRead).toHaveBeenCalledWith({ id: "member-1" });
     expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("does not refresh when marking notifications fails", async () => {
     const error = new Error("Database unavailable");
+
     vi.mocked(notificationService.markAllNotificationsRead).mockRejectedValue(error);
 
     await expect(markAllReadAction({})).rejects.toThrow(error);
