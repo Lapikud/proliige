@@ -2,9 +2,8 @@ import { ChevronDown } from "lucide-react";
 import Form from "next/form";
 import Link from "next/link";
 import type { ComponentProps } from "react";
-import type { ProofFilters } from "~/domain/proof";
 import { taskPolicies, type Category } from "~/domain/task";
-import { reviewHref, type ReviewView } from "~/lib/reviewFilters";
+import { reviewHref, type ReviewFilterValues, type ReviewView } from "~/lib/reviewFilters";
 import { describeTaskPolicy } from "~/lib/taskLabels";
 import { cn } from "~/lib/utils";
 import { Button, buttonVariants } from "../ui/button";
@@ -13,7 +12,7 @@ import { PopoverClose } from "../ui/popover";
 
 interface Props {
   categories: ReadonlyArray<Category>;
-  filters: ProofFilters;
+  filters: ReviewFilterValues;
   view: Exclude<ReviewView, undefined>;
 }
 

@@ -15,7 +15,7 @@ import { categoryService, proofService } from "~/infra";
 import { userCanReviewProofs } from "~/domain/rules";
 import type { User } from "~/domain/user";
 import { requireUser } from "~/lib/user";
-import { readReviewQuery, reviewHref } from "~/lib/reviewFilters";
+import { readReviewQuery, reviewHref, toProofFilters } from "~/lib/reviewFilters";
 import { cn } from "~/lib/utils";
 
 export const metadata: Metadata = { title: "Reviews" };
@@ -80,10 +80,11 @@ const toReportedView = ({
 const ReviewPage: FC<PageProps<"/admin/review">> = async ({ searchParams }) => {
   const user = await requireUser(userCanReviewProofs);
   const { filters, view } = readReviewQuery(await searchParams);
+  const proofFilters = toProofFilters(filters);
   const [pending, history, reported, categories] = await Promise.all([
-    proofService.listPendingProofs(user, filters),
-    proofService.listReviewedProofs(user, 25, filters),
-    proofService.listReportedProofs(user, filters),
+    proofService.listPendingProofs(user, proofFilters),
+    proofService.listReviewedProofs(user, 25, proofFilters),
+    proofService.listReportedProofs(user, proofFilters),
     categoryService.listCategories(user),
   ]);
   const views = pending.map((entry) => toPendingView(entry, user));
