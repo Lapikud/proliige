@@ -16,9 +16,11 @@ routes=(
 )
 not_found_routes=(
   /api/photos/x/y
+  /admin/tasks/zzz
+)
+streamed_not_found_routes=(
   /tasks/sdnlknf
   /users/nope
-  /admin/tasks/zzz
 )
 
 main() {
@@ -76,6 +78,25 @@ check_routes() {
       failed=1
     fi
   done
+
+  # A loading.tsx boundary can start a 200 response before notFound() runs.
+  # The completed stream must still render the not-found page and noindex it.
+  local body
+  body=$(mktemp)
+  for route in "${streamed_not_found_routes[@]}"; do
+    status=$(curl -sS -o "$body" -w '%{http_code}' "$base$route" || echo 000)
+    echo "$status $route"
+
+    if [[ "$status" == 404 ]]; then
+      continue
+    fi
+    if [[ "$status" != 200 ]] ||
+      ! grep -Fq 'That page or item does not exist' "$body" ||
+      ! grep -Eq '<meta[^>]*name="robots"[^>]*content="noindex"' "$body"; then
+      failed=1
+    fi
+  done
+  rm -f "$body"
 
   if ((failed)); then
     fail "routes: some failed"
