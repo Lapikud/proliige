@@ -1,6 +1,6 @@
 import type { FC } from "react";
 import type { ProofStatus } from "~/domain/proof";
-import { Badge } from "../ui/badge";
+import { Badge } from "~/components/ui/badge";
 
 const labels: Record<ProofStatus, string> = {
   pending: "Awaiting review",

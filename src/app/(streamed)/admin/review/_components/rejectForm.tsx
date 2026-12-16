@@ -4,9 +4,9 @@ import type { FC } from "react";
 import { rejectProofAction } from "~/actions/review";
 import { rejectSchema } from "~/actions/review/schema";
 import { useActionForm } from "~/lib/form";
-import { Button } from "../ui/button";
-import { Field, Form, FormActions, FormError } from "../ui/form";
-import { Input } from "../ui/formControls";
+import { Button } from "~/components/ui/button";
+import { Field, Form, FormActions, FormError } from "~/components/ui/form";
+import { Textarea } from "~/components/ui/formControls";
 
 interface Props {
   proofId: string;
@@ -25,8 +25,12 @@ export const RejectForm: FC<Props> = ({ proofId, onRejected, onCancel }) => {
 
   return (
     <Form form={form} onSubmit={submit}>
-      <Field name="reason" label="Reason (optional)">
-        {(control) => <Input placeholder="Tell them what was missing" autoFocus {...control} />}
+      <Field
+        name="reason"
+        label="Reason"
+        hint="The pixel sees this. Say what was missing so they can submit again."
+      >
+        {(control) => <Textarea rows={2} autoFocus {...control} />}
       </Field>
       <FormError />
       <FormActions>

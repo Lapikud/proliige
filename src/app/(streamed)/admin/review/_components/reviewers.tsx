@@ -2,7 +2,7 @@ import { Check, Circle, X } from "lucide-react";
 import type { FC } from "react";
 import type { ProofStatus } from "~/domain/proof";
 import type { PublicUserView } from "~/domain/user";
-import { UserAvatar } from "../ui/avatar";
+import { UserAvatar } from "~/components/ui/avatar";
 
 interface ReviewerListProps {
   requested: ReadonlyArray<PublicUserView>;
@@ -14,6 +14,7 @@ export const ReviewerList: FC<ReviewerListProps> = ({ requested, status, reviewe
   const reviewedBySomeoneElse =
     reviewedByName !== null &&
     !requested.some((reviewer) => reviewer.displayName === reviewedByName);
+
   const rows = [
     ...requested.map((reviewer) => ({
       name: reviewer.displayName,
@@ -53,11 +54,27 @@ export const ReviewerList: FC<ReviewerListProps> = ({ requested, status, reviewe
 
 const ReviewState: FC<{ state: ProofStatus }> = ({ state }) => {
   if (state === "approved") {
-    return <Check aria-label="Approved" className="size-4 text-success" />;
-  }
-  if (state === "rejected") {
-    return <X aria-label="Rejected" className="size-4 text-destructive" />;
+    return (
+      <>
+        <Check aria-hidden="true" className="size-4 text-success" />
+        <span className="sr-only">Approved</span>
+      </>
+    );
   }
 
-  return <Circle aria-label="Awaiting review" className="size-3 fill-primary text-primary" />;
+  if (state === "rejected") {
+    return (
+      <>
+        <X aria-hidden="true" className="size-4 text-destructive" />
+        <span className="sr-only">Rejected</span>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Circle aria-hidden="true" className="size-3 fill-primary text-primary" />
+      <span className="sr-only">Awaiting review</span>
+    </>
+  );
 };

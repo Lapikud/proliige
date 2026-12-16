@@ -1,0 +1,17 @@
+.selectionBackdrop::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: -0.5rem;
+  bottom: -1rem;
+  z-index: -1;
+  background: color-mix(in oklab, var(--background) 70%, transparent);
+  mask-image: linear-gradient(to bottom, black 75%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+@media (min-width: 64rem) {
+  .selectionBackdrop::before {
+    inset-inline: -0.75rem;
+  }
+}
