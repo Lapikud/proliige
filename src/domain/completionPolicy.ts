@@ -39,6 +39,7 @@ const repeatable: CompletionPolicy = {
     if (lastApprovedAt === null || !cooldownSeconds) {
       return null;
     }
+
     const elapsed = now.getTime() - lastApprovedAt.getTime();
 
     return elapsed < cooldownSeconds * 1000 ? "cooldown_active" : null;
@@ -66,6 +67,7 @@ export interface UserStanding extends Omit<Standing, "cooldownSeconds" | "now"> 
 
 export function standingOf(proofs: ReadonlyArray<ProofSnapshot>, userId: string): UserStanding {
   const mine = proofs.filter((proof) => proof.userId === userId);
+
   const approvedTimes = mine.flatMap((proof) =>
     proof.status === "approved" && proof.reviewedAt ? [proof.reviewedAt.getTime()] : [],
   );

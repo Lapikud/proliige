@@ -26,7 +26,3 @@ export interface NewNotification {
   readonly proofId?: string | null;
   readonly taskId?: string | null;
 }
-
-export function isUnread(notification: Pick<Notification, "readAt">): boolean {
-  return notification.readAt === null;
-}
