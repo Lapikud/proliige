@@ -19,10 +19,12 @@ const proofs = createProofRepository(db);
 const leaderboard = createLeaderboardRepository(db);
 
 const categoryService = createCategoryService({ categories });
+
 const taskService = createTaskService({
   tasks,
   clock: { now: () => new Date() },
 });
+
 const proofService = createProofService({
   proofs,
   tasks,
@@ -46,9 +48,9 @@ beforeEach(async () => {
 });
 
 const taskFields = (categoryId: string): TaskInput => ({
+  categoryId,
   title: "Sneaky",
   description: "",
-  categoryId,
   points: 999,
   policy: "one_per_user",
   cooldownSeconds: 0,
@@ -63,6 +65,7 @@ async function seed() {
     name: "General",
     slug: "general",
   });
+
   const task = await tasks.create({
     ...taskFields(category.id),
     title: "A task",
@@ -71,7 +74,9 @@ async function seed() {
     photoInstructions: null,
     textRequired: false,
   });
+
   const people = await seedUsers(users);
+
   const proof = await proofs.createPendingProof({
     taskId: task.id,
     userId: people.alice.id,
@@ -88,35 +93,39 @@ async function seed() {
 }
 
 describe("reviewing proofs is admin-only", () => {
-  it.each(["listPendingProofs", "listReviewedProofs"] as const)(
-    "refuses %s to a user",
-    async (method) => {
-      const { alice } = await seed();
-      await expect(proofService[method](alice)).rejects.toMatchObject({ code: "FORBIDDEN" });
-    },
-  );
+  it("shows another user's proofs to admins only", async () => {
+    const { admin, alice, bob } = await seedUsers(users);
+
+    expect(await proofService.listUserProofs(admin, alice.id)).toEqual([]);
+
+    await expect(proofService.listUserProofs(bob, alice.id)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+
+    await expect(proofService.listUserProofs(null, alice.id)).rejects.toMatchObject({
+      code: "UNAUTHENTICATED",
+    });
+  });
 
   it.each(["listPendingProofs", "listReviewedProofs"] as const)(
-    "refuses %s to a visitor",
+    "refuses %s to users and visitors",
     async (method) => {
-      await seed();
+      const { alice } = await seed();
+
+      await expect(proofService[method](alice)).rejects.toMatchObject({ code: "FORBIDDEN" });
       await expect(proofService[method](null)).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
     },
   );
 
-  it("refuses approval and rejection to a user", async () => {
+  it("refuses rejection to a user", async () => {
     const { bob, proof } = await seed();
-    await expect(proofService.approveProof(bob, proof.id)).rejects.toMatchObject({
-      code: "FORBIDDEN",
-    });
+
     await expect(
       proofService.rejectProof(bob, {
         proofId: proof.id,
         reason: "no",
       }),
-    ).rejects.toMatchObject({
-      code: "FORBIDDEN",
-    });
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
   it("leaves a proof pending, with no points awarded, when its owner tries to approve it", async () => {
@@ -126,12 +135,33 @@ describe("reviewing proofs is admin-only", () => {
       code: "FORBIDDEN",
     });
 
-    expect((await proofs.findById(proof.id))?.status).toBe("pending");
+    const stored = await proofs.findById(proof.id);
+
+    expect(stored?.status).toBe("pending");
     expect(await leaderboard.leaderboard()).toEqual([]);
+  });
+
+  it("stops an admin approving a proof they submitted before becoming one", async () => {
+    const { alice, proof } = await seed();
+
+    await expect(
+      proofService.approveProof(
+        {
+          ...alice,
+          roles: ["admin"],
+        },
+        proof.id,
+      ),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    const stored = await proofs.findById(proof.id);
+
+    expect(stored?.status).toBe("pending");
   });
 
   it("refuses reviews to a visitor", async () => {
     const { proof } = await seed();
+
     await expect(proofService.approveProof(null, proof.id)).rejects.toMatchObject({
       code: "UNAUTHENTICATED",
     });
@@ -141,9 +171,11 @@ describe("reviewing proofs is admin-only", () => {
     const { admin, proof } = await seed();
 
     const pending = await proofService.listPendingProofs(admin);
+
     expect(pending.map((entry) => entry.proof.id)).toEqual([proof.id]);
 
     const result = await proofService.approveProof(admin, proof.id);
+
     expect(result).toMatchObject({
       alreadyReviewed: false,
       pointsAwarded: 5,
@@ -158,14 +190,17 @@ describe("task and category management is admin-only", () => {
     await expect(taskService.createTask(alice, taskFields(category.id))).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
+
     await expect(
       taskService.updateTask(alice, task.id, taskFields(category.id)),
     ).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
+
     await expect(taskService.archiveTask(alice, task.id, true)).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
+
     await expect(taskService.removeTask(alice, task.id)).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
@@ -192,14 +227,17 @@ describe("task and category management is admin-only", () => {
     await expect(categoryService.listCategories(alice)).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
+
     await expect(categoryService.createCategory(alice, { name: "Nope" })).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
+
     await expect(
       categoryService.updateCategory(alice, category.id, { name: "Nope" }),
     ).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
+
     await expect(categoryService.deleteCategory(alice, category.id)).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
@@ -211,6 +249,7 @@ describe("task and category management is admin-only", () => {
     const { category } = await seed();
 
     await expect(taskService.listAllTasks(null)).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+
     await expect(taskService.createTask(null, taskFields(category.id))).rejects.toMatchObject({
       code: "UNAUTHENTICATED",
     });
@@ -220,6 +259,7 @@ describe("task and category management is admin-only", () => {
     const { admin, category, task } = await seed();
 
     const created = await taskService.createTask(admin, taskFields(category.id));
+
     expect(created).toMatchObject({
       title: "Sneaky",
       points: 999,
@@ -229,12 +269,14 @@ describe("task and category management is admin-only", () => {
       ...taskFields(category.id),
       title: "Renamed",
     });
+
     expect(updated).toMatchObject({
       id: task.id,
       title: "Renamed",
     });
 
     const cleaning = await categoryService.createCategory(admin, { name: "Cleaning" });
+
     expect(cleaning).toMatchObject({
       name: "Cleaning",
       slug: "cleaning",
@@ -243,6 +285,7 @@ describe("task and category management is admin-only", () => {
     const renamed = await categoryService.updateCategory(admin, cleaning.id, {
       name: "Deep cleaning",
     });
+
     expect(renamed).toMatchObject({
       id: cleaning.id,
       name: "Deep cleaning",
@@ -261,11 +304,13 @@ describe("task and category management is admin-only", () => {
 
   it("refuses to delete a category that still has archived tasks", async () => {
     const { admin, category, task } = await seed();
+
     await taskService.archiveTask(admin, task.id, true);
 
     await expect(categoryService.deleteCategory(admin, category.id)).rejects.toMatchObject({
       code: "CONFLICT",
     });
+
     expect(await categories.findById(category.id)).not.toBeNull();
   });
 
@@ -279,14 +324,12 @@ describe("task and category management is admin-only", () => {
 });
 
 describe("task browsing requires a member group", () => {
-  it("refuses someone in no configured group", async () => {
+  it("refuses visitors and people in no configured group", async () => {
     const { outsider } = await seed();
+
     expect(outsider.roles).toEqual([]);
     await expect(taskService.listOpenTasks(outsider)).rejects.toMatchObject({ code: "FORBIDDEN" });
-  });
 
-  it("refuses a visitor", async () => {
-    await seed();
     await expect(taskService.listOpenTasks(null)).rejects.toMatchObject({
       code: "UNAUTHENTICATED",
     });
@@ -296,6 +339,7 @@ describe("task browsing requires a member group", () => {
     const { alice, task } = await seed();
 
     const open = await taskService.listOpenTasks(alice);
+
     expect(open.map((item) => item.task.id)).toEqual([task.id]);
   });
 
@@ -303,6 +347,7 @@ describe("task browsing requires a member group", () => {
     const { admin, task } = await seed();
 
     await expect(taskService.listOpenTasks(admin)).rejects.toMatchObject({ code: "FORBIDDEN" });
+
     await expect(
       proofService.submitProof(admin, {
         taskId: task.id,
@@ -324,6 +369,7 @@ describe("roles come from groups, never from identity", () => {
     });
 
     expect(impostor.roles).toEqual(["member"]);
+
     await expect(proofService.listPendingProofs(impostor)).rejects.toMatchObject({
       code: "FORBIDDEN",
     });

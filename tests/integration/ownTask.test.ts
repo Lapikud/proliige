@@ -15,6 +15,7 @@ const categories = createCategoryRepository(db);
 const tasks = createTaskRepository(db);
 const proofs = createProofRepository(db);
 const leaderboard = createLeaderboardRepository(db);
+
 const proofService = createProofService({
   proofs,
   tasks,
@@ -30,22 +31,24 @@ const proofService = createProofService({
 afterAll(async () => {
   await client.end();
 });
+
 beforeEach(async () => {
   await truncateAll(db);
 });
+
+const signUp = (uid: string, groups: Array<string>) =>
+  users.upsertFromIdentity({
+    uid,
+    groups,
+    ipaUniqueId: `ipa-${uid}`,
+    displayName: uid,
+  });
 
 async function seed() {
   const category = await categories.create({
     name: "General",
     slug: "general",
   });
-  const signUp = (uid: string, groups: Array<string>) =>
-    users.upsertFromIdentity({
-      ipaUniqueId: `ipa-${uid}`,
-      uid,
-      displayName: uid,
-      groups,
-    });
 
   return {
     category,
@@ -56,9 +59,9 @@ async function seed() {
 }
 
 const ownTask = (categoryId: string) => ({
+  categoryId,
   title: "Fixed the door",
   description: "It squeaked.",
-  categoryId,
   points: 8,
   objectKeys: [],
   reviewerIds: [],
@@ -75,25 +78,34 @@ describe("own tasks", () => {
     const { category, pixel, admin } = await seed();
 
     const proof = await proofService.addOwnTask(pixel, ownTask(category.id));
+
     expect(await tasks.listActive(pixel.id)).toEqual([]);
     expect(await tasks.listAll()).toEqual([]);
 
     const [pending] = await proofService.listPendingProofs(admin);
+
     expect(pending?.ownTask).toBe(true);
     expect(pending?.taskPoints).toBe(8);
 
     const result = await proofService.approveProof(admin, proof.id, { points: 12 });
+
     expect(result.pointsAwarded).toBe(12);
-    expect((await proofs.findWithContext(proof.id))?.taskPoints).toBe(12);
-    expect((await leaderboard.leaderboard())[0]?.totalPoints).toBe(12);
+    const context = await proofs.findWithContext(proof.id);
+
+    expect(context?.taskPoints).toBe(12);
+    const ranking = await leaderboard.leaderboard();
+
+    expect(ranking[0]?.totalPoints).toBe(12);
   });
 
   it("lets the reviewer change the task while approving", async () => {
     const { category, pixel, admin } = await seed();
+
     const other = await categories.create({
       name: "Kitchen",
       slug: "kitchen",
     });
+
     const proof = await proofService.addOwnTask(pixel, ownTask(category.id));
 
     await proofService.approveProof(admin, proof.id, {
@@ -103,6 +115,7 @@ describe("own tasks", () => {
     });
 
     const context = await proofs.findWithContext(proof.id);
+
     expect(context?.taskTitle).toBe("Oiled the door");
     expect(context?.taskDescription).toBe("");
     expect(context?.categoryName).toBe("Kitchen");
@@ -111,6 +124,7 @@ describe("own tasks", () => {
 
   it("refuses a points override on a regular task", async () => {
     const { category, pixel, admin } = await seed();
+
     const task = await tasks.create({
       title: "Take out the trash",
       description: "",
@@ -122,6 +136,7 @@ describe("own tasks", () => {
       photoInstructions: null,
       textRequired: false,
     });
+
     const proof = await proofService.submitProof(pixel, {
       taskId: task.id,
       objectKeys: [],
@@ -158,6 +173,7 @@ describe("own tasks", () => {
         objectKeys: ["someone-else/x.jpg"],
       }),
     ).rejects.toThrow();
+
     expect(await tasks.listAll()).toEqual([]);
     expect(await db.query.tasks.findMany()).toEqual([]);
   });

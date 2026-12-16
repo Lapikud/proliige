@@ -17,6 +17,7 @@ const categories = createCategoryRepository(db);
 const tasks = createTaskRepository(db);
 const proofs = createProofRepository(db);
 const now = new Date("2026-10-27T10:00:00Z");
+
 const proofService = createProofService({
   proofs,
   tasks,
@@ -39,10 +40,12 @@ beforeEach(async () => {
 
 async function seed() {
   const people = await seedUsers(users);
+
   const category = await categories.create({
     name: "General",
     slug: "general",
   });
+
   const otherCategory = await categories.create({
     name: "Other",
     slug: "other",
@@ -50,11 +53,11 @@ async function seed() {
 
   const submit = async (categoryId: string, policy: TaskPolicy, ownTask = false) => {
     const task = await tasks.create({
+      categoryId,
+      policy,
       title: "Test task",
       description: "",
-      categoryId,
       points: 10,
-      policy,
       cooldownSeconds: null,
       photoRequired: false,
       photoInstructions: null,
@@ -85,59 +88,83 @@ describe("review filters", () => {
     const { admin, category, target, own, once } = await seed();
 
     expect(await proofService.listPendingProofs(admin)).toHaveLength(4);
-    expect(await proofService.listPendingProofs(admin, { categoryId: category.id })).toHaveLength(
-      3,
-    );
-    expect(await proofService.listPendingProofs(admin, { ownTask: false })).toHaveLength(3);
-    expect(await proofService.listPendingProofs(admin, { ownTask: true })).toMatchObject([
+
+    expect(
+      await proofService.listPendingProofs(admin, { categoryIds: [category.id] }),
+    ).toHaveLength(3);
+
+    expect(await proofService.listPendingProofs(admin, { origins: ["listed"] })).toHaveLength(3);
+
+    expect(await proofService.listPendingProofs(admin, { origins: ["own"] })).toMatchObject([
       { proof: { id: own.id } },
     ]);
-    expect(await proofService.listPendingProofs(admin, { policy: "one_per_user" })).toMatchObject([
-      { proof: { id: once.id } },
-    ]);
+
+    expect(
+      await proofService.listPendingProofs(admin, { policies: ["one_per_user"] }),
+    ).toMatchObject([{ proof: { id: once.id } }]);
+
     expect(
       await proofService.listPendingProofs(admin, {
-        categoryId: category.id,
-        policy: "repeatable",
-        ownTask: false,
+        categoryIds: [category.id],
+        policies: ["repeatable"],
+        origins: ["listed"],
       }),
     ).toMatchObject([{ proof: { id: target.id } }]);
+
     expect(
-      await proofService.listPendingProofs(admin, { categoryId: crypto.randomUUID() }),
+      await proofService.listPendingProofs(admin, { categoryIds: [crypto.randomUUID()] }),
     ).toEqual([]);
+  });
+
+  it("finds proofs by task title or pixel name and treats wildcards as plain text", async () => {
+    const { admin, alice } = await seed();
+
+    expect(
+      await proofService.listPendingProofs(admin, {
+        words: ["test", alice.displayName.toLowerCase()],
+      }),
+    ).toHaveLength(4);
+
+    expect(await proofService.listPendingProofs(admin, { words: ["%"] })).toEqual([]);
+    expect(await proofService.listPendingProofs(admin, { origins: [] })).toEqual([]);
   });
 
   it("filters reviewed proofs before applying the history limit", async () => {
     const { admin, category, target, own, once, other } = await seed();
-    for (const [index, proof] of [target, own, once, other].entries()) {
-      await proofs.approve({
-        proofId: proof.id,
-        reviewerId: admin.id,
-        now: new Date(now.getTime() + index * 1000),
-      });
-    }
+
+    await Array.fromAsync(
+      [target, own, once, other].entries().map(async ([index, proof]) => {
+        await proofs.approve({
+          proofId: proof.id,
+          reviewerId: admin.id,
+          now: new Date(now.getTime() + index * 1000),
+        });
+      }),
+    );
 
     expect(await proofService.listReviewedProofs(admin, 1)).toMatchObject([
       { proof: { id: other.id } },
     ]);
+
     expect(
       await proofService.listReviewedProofs(admin, 1, {
-        categoryId: category.id,
-        policy: "repeatable",
-        ownTask: false,
+        categoryIds: [category.id],
+        policies: ["repeatable"],
+        origins: ["listed"],
       }),
     ).toMatchObject([{ proof: { id: target.id } }]);
   });
 
   it("uses the policy recorded on the proof even after the task changes", async () => {
     const { admin, target } = await seed();
+
     await db
       .update(taskTable)
       .set({ policy: "one_per_user" })
       .where(eq(taskTable.id, target.taskId));
 
-    const repeatable = await proofService.listPendingProofs(admin, { policy: "repeatable" });
-    const once = await proofService.listPendingProofs(admin, { policy: "one_per_user" });
+    const repeatable = await proofService.listPendingProofs(admin, { policies: ["repeatable"] });
+    const once = await proofService.listPendingProofs(admin, { policies: ["one_per_user"] });
 
     expect(repeatable.map(({ proof }) => proof.id)).toContain(target.id);
     expect(once.map(({ proof }) => proof.id)).not.toContain(target.id);
@@ -145,19 +172,24 @@ describe("review filters", () => {
 
   it("filters reported proofs and excludes resolved reports", async () => {
     const { admin, bob, category, target, own, once, other } = await seed();
-    for (const proof of [target, own, once, other]) {
-      await proofs.approve({
-        proofId: proof.id,
-        reviewerId: admin.id,
-        now,
-      });
-      await proofs.report({
-        proofId: proof.id,
-        reporterId: bob.id,
-        reason: "Check this",
-        now,
-      });
-    }
+
+    await Array.fromAsync(
+      [target, own, once, other].values().map(async (proof) => {
+        await proofs.approve({
+          proofId: proof.id,
+          reviewerId: admin.id,
+          now,
+        });
+
+        await proofs.report({
+          proofId: proof.id,
+          reporterId: bob.id,
+          reason: "Check this",
+          now,
+        });
+      }),
+    );
+
     await proofs.dismissReports({
       proofId: own.id,
       resolvedBy: admin.id,
@@ -165,13 +197,15 @@ describe("review filters", () => {
     });
 
     expect(await proofService.listReportedProofs(admin)).toHaveLength(3);
+
     expect(
       await proofService.listReportedProofs(admin, {
-        categoryId: category.id,
-        policy: "repeatable",
-        ownTask: false,
+        categoryIds: [category.id],
+        policies: ["repeatable"],
+        origins: ["listed"],
       }),
     ).toMatchObject([{ proof: { id: target.id } }]);
-    expect(await proofService.listReportedProofs(admin, { ownTask: true })).toEqual([]);
+
+    expect(await proofService.listReportedProofs(admin, { origins: ["own"] })).toEqual([]);
   });
 });

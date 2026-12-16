@@ -3,6 +3,9 @@ import { createUserService } from "~/core/services/user";
 import { createUserRepository } from "~/infra/db/user/repo";
 import { connect, truncateAll } from "./helpers";
 
+const candidateId = "ipa-exclusion";
+const candidateName = "Excluded candidate";
+
 const { client, db } = connect();
 const users = createUserRepository(db);
 const userService = createUserService({ users });
@@ -23,12 +26,14 @@ describe("user public-view exclusion", () => {
       displayName: "Target",
       groups: ["pixels"],
     });
+
     const admin = await users.upsertFromIdentity({
       ipaUniqueId: "ipa-admin",
       uid: "admin",
       displayName: "Admin",
       groups: ["team_juhatus"],
     });
+
     const member = await users.upsertFromIdentity({
       ipaUniqueId: "ipa-member",
       uid: "member",
@@ -39,13 +44,17 @@ describe("user public-view exclusion", () => {
     await expect(userService.setExcluded(member, target.id, true)).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
+
     await expect(userService.setExcluded(null, target.id, true)).rejects.toMatchObject({
       code: "UNAUTHENTICATED",
     });
+
     expect(await userService.setExcluded(admin, target.id, true)).toMatchObject({ excluded: true });
+
     expect(await userService.setExcluded(admin, target.id, false)).toMatchObject({
       excluded: false,
     });
+
     await expect(
       userService.setExcluded(admin, "00000000-0000-4000-8000-000000000000", true),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
@@ -53,15 +62,15 @@ describe("user public-view exclusion", () => {
 
   it("defaults new profiles to included and allows explicit excluded lookup", async () => {
     const user = await users.upsertFromIdentity({
-      ipaUniqueId: "ipa-exclusion",
+      ipaUniqueId: candidateId,
       uid: "exclusion",
-      displayName: "Excluded candidate",
+      displayName: candidateName,
       groups: ["pixels"],
     });
 
     expect(await users.findById(user.id)).toMatchObject({
       id: user.id,
-      displayName: "Excluded candidate",
+      displayName: candidateName,
       excluded: false,
     });
 
@@ -73,16 +82,19 @@ describe("user public-view exclusion", () => {
     expect(await users.findById(user.id)).toBeNull();
     expect(await userService.findProfile(null, user.id)).toBeNull();
     const publicProfile = await userService.findProfile(null, user.id, { includeExcluded: true });
+
     expect(publicProfile).toMatchObject({
       id: user.id,
       excluded: true,
     });
+
     expect(publicProfile).not.toHaveProperty("ipaUniqueId");
     expect(publicProfile).not.toHaveProperty("uid");
     expect(publicProfile).not.toHaveProperty("roles");
+
     expect(await users.findById(user.id, { includeExcluded: true })).toMatchObject({
       id: user.id,
-      displayName: "Excluded candidate",
+      displayName: candidateName,
       excluded: true,
       roles: ["member", "pixel"],
     });
@@ -90,7 +102,7 @@ describe("user public-view exclusion", () => {
 
   it("preserves exclusion across identity upserts and can restore a profile", async () => {
     const user = await users.upsertFromIdentity({
-      ipaUniqueId: "ipa-exclusion",
+      ipaUniqueId: candidateId,
       uid: "exclusion",
       displayName: "Before",
       groups: ["pixels"],
@@ -100,8 +112,9 @@ describe("user public-view exclusion", () => {
       userId: user.id,
       excluded: true,
     });
+
     const updated = await users.upsertFromIdentity({
-      ipaUniqueId: "ipa-exclusion",
+      ipaUniqueId: candidateId,
       uid: "exclusion",
       displayName: "After",
       groups: ["pixels"],
@@ -109,6 +122,7 @@ describe("user public-view exclusion", () => {
 
     expect(updated.id).toBe(user.id);
     expect(await users.findById(user.id)).toBeNull();
+
     expect(
       await users.setExcluded({
         userId: user.id,

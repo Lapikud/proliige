@@ -10,6 +10,8 @@ import { createTaskRepository } from "~/infra/db/task/repo";
 import { connect, fakeNotificationPort, noAdmins, truncateAll } from "./helpers";
 import { first } from "../support";
 
+const jpeg = "image/jpeg";
+
 const { client, db } = connect();
 const users = createUserRepository(db);
 const categories = createCategoryRepository(db);
@@ -19,6 +21,7 @@ const proofs = createProofRepository(db);
 afterAll(async () => {
   await client.end();
 });
+
 beforeEach(async () => {
   await truncateAll(db);
 });
@@ -28,8 +31,9 @@ const GIF = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x00, 0x00]);
 
 function storageWith(objects: Record<string, Uint8Array>) {
   const storage = createMemoryObjectStorage();
+
   for (const [key, bytes] of Object.entries(objects)) {
-    void storage.put(key, bytes, "image/jpeg");
+    void storage.put(key, bytes, jpeg);
   }
 
   return storage;
@@ -37,6 +41,7 @@ function storageWith(objects: Record<string, Uint8Array>) {
 
 function jpegOfSize(size: number): Uint8Array {
   const bytes = new Uint8Array(size);
+
   bytes.set(JPEG);
 
   return bytes;
@@ -47,18 +52,21 @@ async function seed() {
     name: "General",
     slug: "general",
   });
+
   const alice = await users.upsertFromIdentity({
     ipaUniqueId: "ipa-alice",
     uid: "alice",
     displayName: "Alice",
     groups: ["pixels"],
   });
+
   const bob = await users.upsertFromIdentity({
     ipaUniqueId: "ipa-bob",
     uid: "bob",
     displayName: "Bob",
     groups: ["pixels"],
   });
+
   const boss = await users.upsertFromIdentity({
     ipaUniqueId: "ipa-boss",
     uid: "boss",
@@ -77,6 +85,7 @@ async function seed() {
     photoInstructions: "Photo of the sorted bins",
     textRequired: false,
   });
+
   const plainTask = await tasks.create({
     title: "Attend the meeting",
     description: "",
@@ -103,6 +112,7 @@ function services(storage: ReturnType<typeof createMemoryObjectStorage>) {
     storage,
     proofs,
   });
+
   const proofService = createProofService({
     proofs,
     tasks,
@@ -121,6 +131,47 @@ function services(storage: ReturnType<typeof createMemoryObjectStorage>) {
 }
 
 describe("photos validation", () => {
+  it("checks selected photos concurrently and keeps their order", async () => {
+    const storage = storageWith({
+      first: JPEG,
+      second: JPEG,
+    });
+
+    const stat = storage.stat.bind(storage);
+    const started: Array<string> = [];
+    let release!: () => void;
+
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    storage.stat = async (objectKey) => {
+      started.push(objectKey);
+      await gate;
+
+      return stat(objectKey);
+    };
+
+    const photos = createPhotoService({
+      storage,
+      proofs,
+    });
+
+    const checking = photos.verifyPhotos(["first", "second"]);
+
+    try {
+      await vi.waitFor(() => {
+        expect(started).toEqual(["first", "second"]);
+      });
+    } finally {
+      release();
+    }
+
+    const checked = await checking;
+
+    expect(checked.map(({ objectKey }) => objectKey)).toEqual(["first", "second"]);
+  });
+
   it("accepts a real JPEG and records the sniffed content type", async () => {
     const { photoTask, alice } = await seed();
     const key = `photos/${alice.id}/draft/photo.jpg`;
@@ -133,7 +184,8 @@ describe("photos validation", () => {
     });
 
     const photoRow = first(await proofs.listPhotos(proof.id));
-    expect(photoRow.contentType).toBe("image/jpeg");
+
+    expect(photoRow.contentType).toBe(jpeg);
   });
 
   it("rejects a disallowed format even when the upload submitted image/jpeg", async () => {
@@ -206,7 +258,9 @@ describe("photos validation", () => {
     });
 
     expect(proof.taskId).toBe(plainTask.id);
-    expect((await proofs.findWithContext(proof.id))?.photos).toHaveLength(1);
+    const context = await proofs.findWithContext(proof.id);
+
+    expect(context?.photos).toHaveLength(1);
   });
 
   it("makes no object-storage calls at all for a task without photos", async () => {
@@ -226,20 +280,20 @@ describe("photos validation", () => {
   });
 });
 
+function proofWithPhotos(alice: User) {
+  const key = `photos/${alice.id}/draft/photo.jpg`;
+  const storage = storageWith({ [key]: JPEG });
+  const { proofService, photos } = services(storage);
+
+  return {
+    storage,
+    photos,
+    proofService,
+    key,
+  };
+}
+
 describe("photos access control", () => {
-  function proofWithPhotos(alice: User) {
-    const key = `photos/${alice.id}/draft/photo.jpg`;
-    const storage = storageWith({ [key]: JPEG });
-    const { proofService, photos } = services(storage);
-
-    return {
-      storage,
-      photos,
-      proofService,
-      key,
-    };
-  }
-
   it("hides pending photos from visitors and other users, but not the owner or admins", async () => {
     const { photoTask, alice, bob, admin } = await seed();
     const { proofService, photos, key } = proofWithPhotos(alice);
@@ -248,7 +302,9 @@ describe("photos access control", () => {
       taskId: photoTask.id,
       objectKeys: [key],
     });
+
     const row = first(await proofs.listPhotos(proof.id));
+
     const target = {
       proofId: proof.id,
       photoId: row.id,
@@ -268,6 +324,7 @@ describe("photos access control", () => {
       taskId: photoTask.id,
       objectKeys: [key],
     });
+
     await proofs.reject({
       proofId: proof.id,
       reviewerId: admin.id,
@@ -276,6 +333,7 @@ describe("photos access control", () => {
     });
 
     const row = first(await proofs.listPhotos(proof.id));
+
     const target = {
       proofId: proof.id,
       photoId: row.id,
@@ -295,7 +353,9 @@ describe("photos access control", () => {
       taskId: photoTask.id,
       objectKeys: [key],
     });
+
     const row = first(await proofs.listPhotos(proof.id));
+
     const target = {
       proofId: proof.id,
       photoId: row.id,
@@ -321,10 +381,12 @@ describe("photos access control", () => {
       taskId: photoTask.id,
       objectKeys: [key],
     });
+
     const other = await proofService.submitProof(alice, {
       taskId: plainTask.id,
       objectKeys: [],
     });
+
     const row = first(await proofs.listPhotos(proof.id));
 
     await expect(
@@ -337,6 +399,7 @@ describe("photos access control", () => {
 
   it("refuses an upload from an unauthenticated user", async () => {
     const { photos } = services(storageWith({}));
+
     await expect(
       photos.uploadPhoto(null, {
         proofRef: "x",
@@ -351,12 +414,14 @@ describe("photos access control", () => {
     const { alice } = await seed();
     const storage = storageWith({});
     const { photos } = services(storage);
+
     await expect(
       photos.uploadPhoto(alice, {
         proofRef: "x",
         bytes: GIF,
       }),
     ).rejects.toThrow(/JPEG, PNG, and WebP/i);
+
     expect(storage.has(`photos/${alice.id}/x`)).toBe(false);
   });
 
@@ -370,8 +435,9 @@ describe("photos access control", () => {
       bytes: JPEG,
     });
 
-    expect(objectKey).toMatch(new RegExp(`^photos/${alice.id}/draft-1/.+\\.jpg$`));
+    expect(objectKey).toMatch(new RegExp(String.raw`^photos/${alice.id}/draft-1/.+\.jpg$`));
     const info = await storage.stat(objectKey);
-    expect(info?.contentType).toBe("image/jpeg");
+
+    expect(info?.contentType).toBe(jpeg);
   });
 });

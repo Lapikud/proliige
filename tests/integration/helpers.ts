@@ -15,7 +15,6 @@ import { tasks } from "~/infra/db/task/model";
 import { vi } from "vitest";
 import type { AdminDirectoryPort, NotificationPort } from "~/core/ports/notification";
 import type { UserRepository } from "~/core/ports/user";
-import type { Notification } from "~/domain/notification";
 
 export function connect() {
   const client = postgres(env.DATABASE_URL, { max: 4 });
@@ -54,22 +53,34 @@ export function fixedClock(at: Date) {
   };
 }
 
+const unsubscribe = () => undefined;
+
 export function fakeNotificationPort() {
   return {
-    publish: vi.fn<NotificationPort["publish"]>(() => Promise.resolve({} as Notification)),
+    publish: vi.fn<NotificationPort["publish"]>((input) =>
+      Promise.resolve({
+        proofId: null,
+        taskId: null,
+        ...input,
+        id: crypto.randomUUID(),
+        createdAt: new Date(),
+        readAt: null,
+      }),
+    ),
     publishMany: vi.fn<NotificationPort["publishMany"]>(() => Promise.resolve([])),
     list: vi.fn<NotificationPort["list"]>(() => Promise.resolve([])),
     unreadCount: vi.fn<NotificationPort["unreadCount"]>(() => Promise.resolve(0)),
     markRead: vi.fn<NotificationPort["markRead"]>(() => Promise.resolve()),
     markAllRead: vi.fn<NotificationPort["markAllRead"]>(() => Promise.resolve()),
+    remove: vi.fn<NotificationPort["remove"]>(() => Promise.resolve()),
     since: vi.fn<NotificationPort["since"]>(() => Promise.resolve([])),
-    subscribe: vi.fn<NotificationPort["subscribe"]>(() => () => undefined),
+    subscribe: vi.fn<NotificationPort["subscribe"]>(() => unsubscribe),
   } satisfies NotificationPort;
 }
 
-export async function seedUsers(users: UserRepository) {
+export async function seedUsers(repository: UserRepository) {
   const signUp = (uid: string, displayName: string, groups: Array<string>) =>
-    users.upsertFromIdentity({
+    repository.upsertFromIdentity({
       ipaUniqueId: `ipa-${uid}`,
       uid,
       displayName,

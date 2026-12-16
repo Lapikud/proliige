@@ -9,6 +9,7 @@ const { client, db } = connect();
 const categories = createCategoryRepository(db);
 const tasks = createTaskRepository(db);
 const users = createUserRepository(db);
+
 const taskService = createTaskService({
   tasks,
   clock: { now: () => new Date("2026-10-17T12:00:00Z") },
@@ -19,16 +20,19 @@ beforeEach(async () => truncateAll(db));
 
 async function setup() {
   const people = await seedUsers(users);
+
   const member = await users.upsertFromIdentity({
     ipaUniqueId: "ipa-member",
     uid: "member",
     displayName: "Member",
     groups: ["members"],
   });
+
   const category = await categories.create({
     name: "Lapikud",
     slug: "lapikud",
   });
+
   const idea = {
     title: "Korralda lauamänguõhtu",
     description: "",
@@ -57,6 +61,7 @@ describe("task suggestions", () => {
     expect(suggested.suggestionPending).toBe(true);
     expect(await taskService.listOpenTasks(alice)).toEqual([]);
     expect(await taskService.getTask(alice, suggested.id)).toBeNull();
+
     expect(await taskService.listAllTasks(admin)).toMatchObject([
       {
         task: {
